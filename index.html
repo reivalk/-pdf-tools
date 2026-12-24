@@ -13,9 +13,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
-  <!-- Libraries -->
+  <!-- PDF & Utility Libraries -->
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <script src="https://unpkg.com/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://unpkg.com/papaparse@5.4.1/papaparse.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
   <script>
@@ -34,9 +35,9 @@
     /* Warm Sunset Gradient Aesthetic */
     body {
       background:
-        radial-gradient(circle at 12% 10%, rgba(251, 146, 60, 0.34), transparent 42%),
-        radial-gradient(circle at 88% 18%, rgba(244, 114, 182, 0.28), transparent 45%),
-        radial-gradient(circle at 50% 100%, rgba(251, 191, 36, 0.22), transparent 52%),
+        radial-gradient(circle at 12% 10%, rgba(251, 146, 60, 0.36), transparent 42%),
+        radial-gradient(circle at 88% 18%, rgba(244, 114, 182, 0.30), transparent 45%),
+        radial-gradient(circle at 50% 100%, rgba(251, 191, 36, 0.24), transparent 55%),
         linear-gradient(155deg, #1b1128 0%, #3a1c3d 34%, #6d2c4b 66%, #9a473c 100%);
       background-attachment: fixed;
       color: #fff7ed;
@@ -44,17 +45,17 @@
     }
 
     .glass-card {
-      background: rgba(255, 248, 242, 0.92);
+      background: rgba(255, 248, 242, 0.94);
       color: #1f1629;
       backdrop-filter: blur(14px);
-      border: 1px solid rgba(255, 255, 255, 0.45);
-      box-shadow: 0 18px 45px rgba(24, 10, 28, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      box-shadow: 0 18px 45px rgba(24, 10, 28, 0.30);
     }
 
     .glass-header {
-      background: rgba(28, 15, 38, 0.72);
+      background: rgba(26, 13, 36, 0.78);
       backdrop-filter: blur(16px);
-      border-bottom: 1px solid rgba(255, 214, 186, 0.18);
+      border-bottom: 1px solid rgba(255, 214, 186, 0.2);
     }
 
     .checkerboard {
@@ -65,6 +66,11 @@
         linear-gradient(-45deg, transparent 75%, #e7d8cf 75%);
       background-size: 16px 16px;
       background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+
+    .drop-active {
+      border-color: #ea580c !important;
+      background-color: rgba(255, 237, 213, 0.9) !important;
     }
 
     .custom-scroll::-webkit-scrollbar {
@@ -84,7 +90,7 @@
   </style>
 </head>
 <body class="min-h-screen flex flex-col font-sans">
-  <!-- Top Header with Jazz Player & 3-Mode Top-Right Nav -->
+  <!-- Top Header -->
   <header class="glass-header sticky top-0 z-40">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
       <!-- Brand -->
@@ -102,12 +108,11 @@
         </div>
       </div>
 
-      <!-- Right Controls: Compact Bill Evans-inspired Jazz Piano Player + 3 Function Tabs -->
+      <!-- Right Controls: Bill Evans-inspired Jazz Piano Player + 3-Mode Nav -->
       <div class="flex flex-wrap items-center gap-2 sm:gap-3 ml-auto">
-        <!-- Jazz Piano Player -->
+        <!-- Synthesized Web Audio Jazz Piano Player -->
         <div
           class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/10 border border-amber-200/25 text-amber-50"
-          title="即時 Web Audio 合成爵士鋼琴和弦（非官方錄音）"
         >
           <button
             id="jazzToggleBtn"
@@ -120,25 +125,35 @@
           </button>
           <div class="leading-tight hidden sm:block">
             <div class="text-[11px] font-semibold text-amber-100 flex items-center gap-1">
-              <span>爵士背景音樂</span>
+              <span>Bill Evans 風鋼琴</span>
               <span id="jazzStatusDot" class="w-1.5 h-1.5 rounded-full bg-amber-400/40 inline-block"></span>
             </div>
-            <div class="text-[10px] text-amber-200/70"></div>
+            <div class="text-[10px] text-amber-200/75"></div>
           </div>
+          <select
+            id="jazzProgressionSelect"
+            onchange="changeJazzProgression(this.value)"
+            class="rounded-lg bg-black/35 border border-amber-200/25 text-amber-100 text-[11px] px-1.5 py-1 focus:outline-none cursor-pointer"
+            aria-label="選擇爵士和弦進行"
+          >
+            <option value="waltz" selected>Waltz for Debby 風</option>
+            <option value="autumn">Autumn Leaves 風</option>
+            <option value="blue">Blue in Green 風</option>
+          </select>
           <input
             id="jazzVolume"
             type="range"
             min="0"
             max="100"
-            value="32"
+            value="34"
             oninput="updateJazzVolume(this.value)"
             class="w-14 sm:w-16 accent-amber-400 cursor-pointer"
             aria-label="背景音樂音量"
           />
         </div>
 
-        <!-- 3-Function Top-Right Navigation -->
-        <nav class="flex items-center bg-black/30 p-1 rounded-xl border border-amber-200/20" role="tablist">
+        <!-- 3-Mode Top-Right Navigation -->
+        <nav class="flex items-center bg-black/35 p-1 rounded-xl border border-amber-200/20 shrink-0" role="tablist">
           <button
             id="navWatermark"
             role="tab"
@@ -207,7 +222,7 @@
               <input
                 id="wmText"
                 type="text"
-                value="夕陽審閱 · 僅供參考"
+                value="洛城夕陽"
                 class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
             </div>
@@ -279,11 +294,11 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-sm font-bold text-slate-900">即時預覽</h2>
             <div class="flex items-center gap-2">
-              <button id="wmPrevPage" onclick="changeWmPreviewPage(-1)" disabled class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-semibold disabled:opacity-40">
+              <button id="wmPrevPage" onclick="changeWmPreviewPage(-1)" disabled class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-semibold disabled:opacity-40 cursor-pointer">
                 上一頁
               </button>
               <span id="wmPageIndicator" class="text-xs text-slate-700 font-semibold min-w-[70px] text-center">0 / 0</span>
-              <button id="wmNextPage" onclick="changeWmPreviewPage(1)" disabled class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-semibold disabled:opacity-40">
+              <button id="wmNextPage" onclick="changeWmPreviewPage(1)" disabled class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-semibold disabled:opacity-40 cursor-pointer">
                 下一頁
               </button>
             </div>
@@ -309,20 +324,21 @@
         <button
           type="button"
           onclick="toggleGuide()"
-          class="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-orange-50/70 transition"
+          class="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-orange-50/70 transition cursor-pointer"
         >
           <div class="flex items-center gap-2.5">
             <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-amber-200 text-amber-950 text-xs font-bold">?</span>
-            <span class="text-sm font-bold text-slate-900">Google 試算表設定步驟（第幾頁 → 檔名 / 網頁命名）</span>
+            <span class="text-sm font-bold text-slate-900">Google 試算表設定步驟（page / filename / url）</span>
           </div>
           <span id="guideChevron" class="text-slate-500 text-sm transition-transform">▼</span>
         </button>
         <div id="guideContent" class="px-5 pb-5 pt-2 border-t border-orange-100 text-xs sm:text-sm text-slate-700 space-y-2">
           <ol class="list-decimal list-inside space-y-1">
-            <li>建立Google試算表：第一列建立 <code class="px-1.5 py-0.5 bg-amber-100 rounded">page</code> 與 <code class="px-1.5 py-0.5 bg-amber-100 rounded">filename</code>（可填網址或自訂名稱，如 <code class="px-1 bg-amber-100 rounded">https://example.com/about</code>）。</li>
+           <li>建立Google試算表：第一列建立 <code class="px-1.5 py-0.5 bg-amber-100 rounded">page</code> 與 <code class="px-1.5 py-0.5 bg-amber-100 rounded">filename</code>（可填網址或自訂名稱，如 <code class="px-1 bg-amber-100 rounded">https://example.com/about</code>）。</li>
             <li>輸入對應內容：在第一列page下方的每一欄位，寫下頁碼如【1,2,3,4】。在第二列filename下方的每一欄位，寫下每一對應之【檔案名稱】。
             <li>使Google試算表被連動：在 Google 試算表選擇「檔案 → 共用 → 發布到網路」→ <strong>逗號分隔值 (.csv)</strong>，或下載 CSV 直接上傳／貼上（避免瀏覽器 CORS 阻擋）。</li>
             <li>系統會自動淨化非法字元（<code class="px-1 bg-amber-100 rounded">/ : * ? " &lt; &gt; |</code>）並處理重複檔名。</li>
+
           </ol>
         </div>
       </div>
@@ -383,7 +399,7 @@
               <textarea
                 id="csvTextarea"
                 rows="5"
-                placeholder="page,filename&#10;1,https://example.com/home&#10;2,https://example.com/pricing&#10;3,03_聯絡我們"
+                placeholder="page,filename,url&#10;1,home,https://example.com/home&#10;2,pricing,https://example.com/pricing"
                 class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono text-slate-900"
               ></textarea>
               <button
@@ -443,7 +459,7 @@
     <section id="featureBooklet" class="hidden space-y-6">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div class="lg:col-span-5 space-y-5">
-          <!-- Upload PDF -->
+          <!-- Upload PDF (Fixed unique IDs + stopPropagation + reset) -->
           <div class="glass-card rounded-2xl p-5 space-y-3">
             <div class="flex items-center justify-between">
               <h2 class="text-sm font-bold text-slate-900">1. 上傳原始 PDF</h2>
@@ -451,6 +467,8 @@
             </div>
             <div
               id="bkDropZone"
+              role="button"
+              tabindex="0"
               class="border-2 border-dashed border-rose-300 hover:border-orange-500 rounded-xl p-5 text-center cursor-pointer transition bg-rose-50/50"
             >
               <input id="bkFileInput" type="file" accept="application/pdf,.pdf" class="hidden" />
@@ -488,7 +506,7 @@
             <div class="bg-amber-50/80 border border-amber-200 rounded-xl p-3 space-y-2">
               <div class="flex items-center justify-between">
                 <label for="bkCoverInput" class="text-xs font-bold text-slate-800">自訂封面（PDF 或圖片）</label>
-                <button id="bkClearCoverBtn" type="button" class="text-xs text-rose-600 font-semibold hover:underline hidden">移除封面</button>
+                <button id="bkClearCoverBtn" type="button" class="text-xs text-rose-600 font-semibold hover:underline hidden cursor-pointer">移除封面</button>
               </div>
               <input id="bkCoverInput" type="file" accept="application/pdf,image/png,image/jpeg,image/webp,.pdf,.png,.jpg,.jpeg,.webp" class="block w-full text-xs text-slate-700" />
               <div class="flex items-center gap-2 text-xs">
@@ -543,8 +561,8 @@
               <div>
                 <label for="bkEmbedMode" class="block font-semibold text-slate-700 mb-1">防空白頁嵌入</label>
                 <select id="bkEmbedMode" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900">
-                  <option value="embed" selected>安全嵌入（embedPdf）</option>
-                  <option value="copy">容錯嵌入</option>
+                  <option value="embed" selected>逐頁安全嵌入（embedPdf + 備援）</option>
+                  <option value="copy">容錯逐頁嵌入</option>
                 </select>
               </div>
             </div>
@@ -590,7 +608,7 @@
             上傳 PDF 後，將在此顯示拼版正反面預覽（Front / Back）。
           </div>
 
-          <div id="bktab-single" class="hidden grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 min-h-[320px]">
+          <div id="bktab-single" class="hidden grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 min-h-[320px]">
             <div class="col-span-full text-center text-slate-500 text-sm py-16">上傳 PDF 後，將在此顯示單頁排序縮圖。</div>
           </div>
 
@@ -653,16 +671,8 @@
     }
 
     // ==================== BILL EVANS-INSPIRED JAZZ PIANO SYNTH ====================
-    const jazzEngine = {
-      ctx: null,
-      masterGain: null,
-      delayNode: null,
-      timerId: null,
-      isPlaying: false,
-      step: 0,
-      volume: 0.32,
-      // Lush rootless voicings (MIDI notes) in F major / D minor sunset waltz feel
-      progression: [
+    const JAZZ_PROGRESSIONS = {
+      waltz: [
         [60, 64, 67, 71, 74], // Cmaj9
         [57, 60, 64, 67, 71], // Am9
         [62, 65, 69, 72, 76], // Dm9
@@ -672,6 +682,35 @@
         [58, 62, 65, 69, 72], // Bbmaj7#11
         [55, 60, 65, 67, 72], // G7sus4
       ],
+      autumn: [
+        [62, 65, 69, 72, 76], // Dm9
+        [55, 59, 65, 69, 74], // G13
+        [60, 64, 67, 71, 74], // Cmaj9
+        [53, 57, 64, 67, 72], // Fmaj9
+        [59, 62, 65, 69, 72], // Bm7b5
+        [52, 55, 61, 64, 70], // E7alt
+        [57, 60, 64, 67, 71], // Am9
+        [57, 60, 64, 67, 71], // Am9 hold
+      ],
+      blue: [
+        [58, 62, 65, 69, 72], // Bbmaj9
+        [64, 67, 70, 74, 77], // E7#9
+        [57, 60, 64, 67, 71], // Am9
+        [56, 60, 63, 67, 70], // Abmaj9
+        [62, 65, 69, 72, 76], // Dm9
+        [55, 60, 65, 67, 74], // G13sus4
+      ],
+    };
+
+    const jazzEngine = {
+      ctx: null,
+      masterGain: null,
+      filter: null,
+      timerId: null,
+      isPlaying: false,
+      step: 0,
+      volume: 0.34,
+      mode: 'waltz',
     };
 
     function midiToFreq(midi) {
@@ -683,38 +722,41 @@
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       const ctx = new AudioCtx();
       const masterGain = ctx.createGain();
-      masterGain.gain.value = jazzEngine.volume * 0.35;
+      masterGain.gain.value = jazzEngine.volume * 0.36;
 
-      // Warm low-pass filter for Rhodes/Grand felt tone
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.value = 1850;
+      filter.frequency.value = 1800;
       filter.Q.value = 0.7;
 
-      // Soft stereo-like echo/hall tail
-      const delay = ctx.createDelay(1.0);
-      delay.delayTime.value = 0.34;
-      const feedback = ctx.createGain();
-      feedback.gain.value = 0.28;
-      const delayFilter = ctx.createBiquadFilter();
-      delayFilter.type = 'lowpass';
-      delayFilter.frequency.value = 1100;
+      const delayL = ctx.createDelay(1.0);
+      const delayR = ctx.createDelay(1.0);
+      delayL.delayTime.value = 0.31;
+      delayR.delayTime.value = 0.43;
+
+      const fbL = ctx.createGain();
+      const fbR = ctx.createGain();
+      fbL.gain.value = 0.25;
+      fbR.gain.value = 0.22;
+
+      const merger = ctx.createChannelMerger(2);
 
       filter.connect(masterGain);
-      filter.connect(delay);
-      delay.connect(delayFilter);
-      delayFilter.connect(feedback);
-      feedback.connect(delay);
-      delayFilter.connect(masterGain);
+      filter.connect(delayL);
+      filter.connect(delayR);
+      delayL.connect(fbL); fbL.connect(delayL);
+      delayR.connect(fbR); fbR.connect(delayR);
+      delayL.connect(merger, 0, 0);
+      delayR.connect(merger, 0, 1);
+      merger.connect(masterGain);
       masterGain.connect(ctx.destination);
 
       jazzEngine.ctx = ctx;
       jazzEngine.masterGain = masterGain;
       jazzEngine.filter = filter;
-      jazzEngine.delayNode = delay;
     }
 
-    function playPianoNote(midi, durationSec, velocity = 0.14, delayOffset = 0) {
+    function playPianoNote(midi, durationSec, velocity = 0.12, delayOffset = 0) {
       if (!jazzEngine.ctx || !jazzEngine.isPlaying) return;
       const now = jazzEngine.ctx.currentTime + delayOffset;
       const freq = midiToFreq(midi);
@@ -727,8 +769,8 @@
       osc2.frequency.setValueAtTime(freq * 2, now);
 
       const overtoneGain = jazzEngine.ctx.createGain();
-      overtoneGain.gain.setValueAtTime(velocity * 0.18, now);
-      overtoneGain.gain.exponentialRampToValueAtTime(0.0008, now + durationSec * 0.55);
+      overtoneGain.gain.setValueAtTime(velocity * 0.16, now);
+      overtoneGain.gain.exponentialRampToValueAtTime(0.0008, now + durationSec * 0.5);
 
       const env = jazzEngine.ctx.createGain();
       env.gain.setValueAtTime(0.0001, now);
@@ -740,26 +782,21 @@
       overtoneGain.connect(env);
       env.connect(jazzEngine.filter);
 
-      osc1.start(now);
-      osc2.start(now);
+      osc1.start(now); osc2.start(now);
       osc1.stop(now + durationSec + 0.05);
       osc2.stop(now + durationSec + 0.05);
     }
 
     function scheduleJazzBar() {
       if (!jazzEngine.isPlaying) return;
-      const chordIdx = jazzEngine.step % jazzEngine.progression.length;
-      const chord = jazzEngine.progression[chordIdx];
+      const prog = JAZZ_PROGRESSIONS[jazzEngine.mode] || JAZZ_PROGRESSIONS.waltz;
+      const chord = prog[jazzEngine.step % prog.length];
 
-      // Gentle rubato/waltz-inspired arpeggio roll
       chord.forEach((note, i) => {
-        const roll = i * 0.075 + (Math.random() * 0.02);
-        playPianoNote(note, 2.9, 0.11 - i * 0.012, roll);
+        playPianoNote(note, 3.0, 0.11 - i * 0.012, i * 0.075 + Math.random() * 0.02);
       });
-
-      // Sparse Bill Evans-like upper voice sigh
-      const topNote = chord[chord.length - 1] + (jazzEngine.step % 2 === 0 ? 5 : 2);
-      playPianoNote(topNote, 1.8, 0.065, 1.15);
+      const sigh = chord[chord.length - 1] + (jazzEngine.step % 2 === 0 ? 5 : 2);
+      playPianoNote(sigh, 1.9, 0.06, 1.15);
 
       jazzEngine.step++;
       jazzEngine.timerId = setTimeout(scheduleJazzBar, 2400);
@@ -767,18 +804,15 @@
 
     async function toggleJazzPlayer() {
       ensureJazzAudio();
-      if (jazzEngine.ctx.state === 'suspended') {
-        await jazzEngine.ctx.resume();
-      }
+      if (jazzEngine.ctx.state === 'suspended') await jazzEngine.ctx.resume();
       jazzEngine.isPlaying = !jazzEngine.isPlaying;
       const btn = document.getElementById('jazzToggleBtn');
       const dot = document.getElementById('jazzStatusDot');
-
       if (jazzEngine.isPlaying) {
         btn.textContent = '❚❚';
         dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block';
         scheduleJazzBar();
-        showToast('已開啟 Bill Evans 風格爵士鋼琴背景（Web Audio 合成）', 'info');
+        showToast('已開啟 Bill Evans 風格爵士鋼琴合成', 'info');
       } else {
         btn.textContent = '▶';
         dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400/40 inline-block';
@@ -786,14 +820,20 @@
       }
     }
 
+    function changeJazzProgression(mode) {
+      jazzEngine.mode = mode;
+      jazzEngine.step = 0;
+      showToast(`已切換爵士和弦進行：${document.getElementById('jazzProgressionSelect').selectedOptions[0].text}`, 'info');
+    }
+
     function updateJazzVolume(val) {
       jazzEngine.volume = Number(val) / 100;
       if (jazzEngine.masterGain && jazzEngine.ctx) {
-        jazzEngine.masterGain.gain.setTargetAtTime(jazzEngine.volume * 0.35, jazzEngine.ctx.currentTime, 0.05);
+        jazzEngine.masterGain.gain.setTargetAtTime(jazzEngine.volume * 0.36, jazzEngine.ctx.currentTime, 0.05);
       }
     }
 
-    // ==================== NAVIGATION ====================
+    // ==================== NAVIGATION & HELPERS ====================
     function switchFeature(feature) {
       const map = {
         watermark: { panel: 'featureWatermark', nav: 'navWatermark' },
@@ -845,25 +885,39 @@
       setTimeout(() => URL.revokeObjectURL(url), 1200);
     }
 
-    // ==================== 1. WATERMARK ====================
-    const wmState = { bytes: null, pageCount: 0, previewPage: 1, fileName: 'document' };
-
-    function setupDropzone(dropzoneId, inputId, onFile) {
-      const dz = document.getElementById(dropzoneId);
+    function bindUploadZone(dropId, inputId, onFile) {
+      const dz = document.getElementById(dropId);
       const input = document.getElementById(inputId);
+      if (!dz || !input) return;
+
+      dz.addEventListener('click', (e) => {
+        e.stopPropagation();
+        input.click();
+      });
+      dz.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          input.click();
+        }
+      });
+      input.addEventListener('click', (e) => e.stopPropagation());
       input.addEventListener('change', (e) => {
-        if (e.target.files?.[0]) onFile(e.target.files[0]);
+        const f = e.target.files?.[0];
+        if (f) onFile(f);
+        input.value = '';
       });
       ['dragenter', 'dragover'].forEach((evt) =>
         dz.addEventListener(evt, (e) => {
           e.preventDefault();
-          dz.classList.add('border-orange-500');
+          e.stopPropagation();
+          dz.classList.add('drop-active');
         })
       );
       ['dragleave', 'drop'].forEach((evt) =>
         dz.addEventListener(evt, (e) => {
           e.preventDefault();
-          dz.classList.remove('border-orange-500');
+          e.stopPropagation();
+          dz.classList.remove('drop-active');
         })
       );
       dz.addEventListener('drop', (e) => {
@@ -872,10 +926,13 @@
       });
     }
 
+    // ==================== 1. WATERMARK ====================
+    const wmState = { bytes: null, pageCount: 0, previewPage: 1, fileName: 'document' };
+
     async function handleWatermarkFile(file) {
       try {
         const bytes = new Uint8Array(await file.arrayBuffer());
-        const doc = await PDFLib.PDFDocument.load(bytes);
+        const doc = await PDFLib.PDFDocument.load(bytes.slice());
         wmState.bytes = bytes;
         wmState.pageCount = doc.getPageCount();
         wmState.previewPage = 1;
@@ -889,7 +946,7 @@
 
         await renderWatermarkPreview();
         showToast(`已載入 ${file.name}（${wmState.pageCount} 頁）`, 'success');
-      } catch (err) {
+      } catch {
         showToast('無法讀取此 PDF。', 'error');
       }
     }
@@ -962,7 +1019,7 @@
 
     async function renderWatermarkPreview() {
       if (!wmState.bytes) return;
-      const doc = await PDFLib.PDFDocument.load(wmState.bytes);
+      const doc = await PDFLib.PDFDocument.load(wmState.bytes.slice());
       const page = doc.getPage(wmState.previewPage - 1);
       const { width, height } = page.getSize();
       const scale = Math.min(620 / width, 1.35);
@@ -1019,7 +1076,7 @@
       btn.disabled = true;
       btn.textContent = '正在合成浮水印...';
       try {
-        const doc = await PDFLib.PDFDocument.load(wmState.bytes);
+        const doc = await PDFLib.PDFDocument.load(wmState.bytes.slice());
         const pages = doc.getPages();
         const opts = getWatermarkOptions();
         const targetPages = parsePageRange(opts.pagesInput, pages.length);
@@ -1042,7 +1099,7 @@
         const out = await doc.save();
         triggerDownload(out, `${wmState.fileName}_watermarked.pdf`, 'application/pdf');
         showToast('浮水印 PDF 已產生並下載！', 'success');
-      } catch (err) {
+      } catch {
         showToast('產生浮水印 PDF 時發生錯誤。', 'error');
       } finally {
         btn.disabled = false;
@@ -1073,7 +1130,7 @@
     async function handleSplitFile(file) {
       try {
         const bytes = new Uint8Array(await file.arrayBuffer());
-        const doc = await PDFLib.PDFDocument.load(bytes);
+        const doc = await PDFLib.PDFDocument.load(bytes.slice());
         spState.bytes = bytes;
         spState.pageCount = doc.getPageCount();
         spState.fileName = stripExtension(file.name);
@@ -1137,36 +1194,30 @@
     }
 
     function loadSampleMapping() {
-      const sample = 'page,filename\n1,https://example.com/home\n2,https://example.com/features\n3,https://example.com/pricing\n4,04_常見問題';
+      const sample = 'page,filename,url\n1,home,https://example.com/home\n2,features,https://example.com/features\n3,pricing,https://example.com/pricing\n4,04_常見問題,https://example.com/faq';
       document.getElementById('csvTextarea').value = sample;
       parseCsvIntoSheetMap(sample);
       rebuildSplitRows();
       showToast('已載入範例對照表', 'info');
     }
 
-    function parseCsvLine(line) {
-      const out = [];
-      let cur = '', q = false;
-      for (let i = 0; i < line.length; i++) {
-        const ch = line[i];
-        if (ch === '"') q = !q;
-        else if (ch === ',' && !q) { out.push(cur.trim()); cur = ''; }
-        else cur += ch;
-      }
-      out.push(cur.trim());
-      return out;
-    }
-
     function parseCsvIntoSheetMap(csvText) {
       spState.sheetMap.clear();
+      const parsed = Papa.parse(csvText, { header: true, skipEmptyLines: true });
+      if (parsed.data && parsed.data.length > 0 && parsed.meta?.fields?.some((f) => ['page', '頁碼', 'p'].includes(f.trim().toLowerCase()))) {
+        for (const row of parsed.data) {
+          const norm = Object.fromEntries(Object.entries(row).map(([k, v]) => [k.trim().toLowerCase(), String(v ?? '').trim()]));
+          const p = parseInt(norm.page || norm['頁碼'] || norm.p, 10);
+          const name = norm.filename || norm.name || norm.url || '';
+          if (!Number.isNaN(p) && p > 0 && name) spState.sheetMap.set(p, name);
+        }
+        return;
+      }
       const lines = csvText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-      if (!lines.length) return;
-      const first = parseCsvLine(lines[0]).map((c) => c.toLowerCase());
-      const start = first.some((c) => ['page', '頁碼', 'p'].includes(c)) ? 1 : 0;
-      for (let i = start; i < lines.length; i++) {
-        const cols = parseCsvLine(lines[i]);
+      for (const line of lines) {
+        const cols = Papa.parse(line).data[0] || [];
         const p = parseInt(cols[0], 10);
-        const name = (cols[1] || '').trim();
+        const name = String(cols[1] || '').trim();
         if (!Number.isNaN(p) && p > 0 && name) spState.sheetMap.set(p, name);
       }
     }
@@ -1239,7 +1290,7 @@
     async function downloadSingleSplit(idx) {
       const row = spState.rows[idx];
       if (!row || !spState.bytes) return;
-      const src = await PDFLib.PDFDocument.load(spState.bytes);
+      const src = await PDFLib.PDFDocument.load(spState.bytes.slice());
       const out = await PDFLib.PDFDocument.create();
       const [copied] = await out.copyPages(src, [row.page - 1]);
       out.addPage(copied);
@@ -1254,7 +1305,7 @@
       btn.textContent = '正在打包 ZIP...';
       try {
         const zip = new JSZip();
-        const src = await PDFLib.PDFDocument.load(spState.bytes);
+        const src = await PDFLib.PDFDocument.load(spState.bytes.slice());
         for (const row of spState.rows) {
           const out = await PDFLib.PDFDocument.create();
           const [copied] = await out.copyPages(src, [row.page - 1]);
@@ -1270,7 +1321,7 @@
       }
     }
 
-    // ==================== 3. BOOKLET IMPOSITION ====================
+    // ==================== 3. BOOKLET IMPOSITION (BUG-FIXED) ====================
     const PT_TO_MM = 25.4 / 72;
     const PAPER_PRESETS = {
       A4_PORTRAIT: { label: 'A4 直式', width: 595.28, height: 841.89 },
@@ -1284,9 +1335,14 @@
     };
 
     const bkState = {
-      origBytes: null, origDoc: null, origPageCount: 0, origDimensions: [],
-      coverFile: null, coverBytes: null, coverMime: null,
-      sequence: [], sheets: [],
+      origBytes: null,
+      origPageCount: 0,
+      origDimensions: [],
+      coverFile: null,
+      coverBytes: null,
+      coverMime: null,
+      sequence: [],
+      sheets: [],
     };
 
     function bkLog(msg, level = 'info') {
@@ -1308,11 +1364,15 @@
 
     async function handleBookletFile(file) {
       try {
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        const doc = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true });
+        bkLog(`正在載入 ${file.name}...`);
+        const snapshot = new Uint8Array(await file.arrayBuffer());
+        const doc = await PDFLib.PDFDocument.load(snapshot.slice(), { ignoreEncryption: true });
         const count = doc.getPageCount();
         const dims = Array.from({ length: count }, (_, i) => getNormalizedBox(doc.getPage(i)));
-        bkState.origBytes = bytes; bkState.origDoc = doc; bkState.origPageCount = count; bkState.origDimensions = dims;
+
+        bkState.origBytes = snapshot;
+        bkState.origPageCount = count;
+        bkState.origDimensions = dims;
 
         document.getElementById('bkStartPage').max = String(Math.max(1, count));
         document.getElementById('bkStartPage').value = '1';
@@ -1325,10 +1385,13 @@
         document.getElementById('bkExportSingleBtn').disabled = false;
         document.getElementById('bkExportImpositionBtn').disabled = false;
         document.getElementById('bkRefreshBtn').disabled = false;
-        bkLog(`已載入 ${file.name}（${count} 頁）`);
+
+        bkLog(`已載入 ${count} 頁（快照已鎖定，避免緩衝區分離）`);
         await rebuildBookletPlan();
+        showToast(`小冊子已載入 ${file.name}（${count} 頁）`, 'success');
       } catch (err) {
         bkLog(`讀取失敗：${err.message}`, 'error');
+        showToast('無法讀取小冊子 PDF', 'error');
       }
     }
 
@@ -1356,7 +1419,7 @@
     }
 
     async function rebuildBookletPlan() {
-      if (!bkState.origDoc) return;
+      if (!bkState.origBytes) return;
       bkState.sequence = buildBookletSequence();
       bkState.sheets = buildBookletSheets(bkState.sequence);
 
@@ -1425,32 +1488,56 @@
       }
     }
 
+    async function embedPagesPerPageSafely(outDoc, origBytes, indices, warnings) {
+      const embeddedMap = {};
+      for (const idx of indices) {
+        try {
+          const [ep] = await outDoc.embedPdf(origBytes.slice(), [idx]);
+          embeddedMap[idx] = ep;
+        } catch (err) {
+          warnings.push(`原稿第 ${idx + 1} 頁 embedPdf 失敗（${err.message}），將嘗試 copyPages 備援`);
+          try {
+            const srcDoc = await PDFLib.PDFDocument.load(origBytes.slice(), { ignoreEncryption: true });
+            const tempDoc = await PDFLib.PDFDocument.create();
+            const [copied] = await tempDoc.copyPages(srcDoc, [idx]);
+            tempDoc.addPage(copied);
+            const tempBytes = await tempDoc.save();
+            const [ep2] = await outDoc.embedPdf(tempBytes, [0]);
+            embeddedMap[idx] = ep2;
+          } catch (err2) {
+            warnings.push(`原稿第 ${idx + 1} 頁備援亦失敗：${err2.message}`);
+          }
+        }
+      }
+      return embeddedMap;
+    }
+
     async function exportBooklet(mode) {
-      if (!bkState.origDoc) return;
+      if (!bkState.origBytes) return;
+      const btnSingle = document.getElementById('bkExportSingleBtn');
+      const btnImp = document.getElementById('bkExportImpositionBtn');
+      btnSingle.disabled = true;
+      btnImp.disabled = true;
+
       try {
         const { PDFDocument } = PDFLib;
         const outDoc = await PDFDocument.create();
         const uniqueIdx = [...new Set(bkState.sequence.filter((s) => s.type === 'orig').map((s) => s.index))];
-        const embeddedOrig = {};
         const warnings = [];
 
-        try {
-          const arr = await outDoc.embedPdf(bkState.origBytes, uniqueIdx);
-          uniqueIdx.forEach((idx, i) => { embeddedOrig[idx] = arr[i]; });
-        } catch {
-          for (const idx of uniqueIdx) {
-            try { const [ep] = await outDoc.embedPdf(bkState.origBytes, [idx]); embeddedOrig[idx] = ep; }
-            catch (e) { warnings.push(`第 ${idx + 1} 頁嵌入失敗：${e.message}`); }
-          }
-        }
+        bkLog(`正在逐頁安全嵌入 ${uniqueIdx.length} 個原稿頁面...`);
+        const embeddedOrig = await embedPagesPerPageSafely(outDoc, bkState.origBytes, uniqueIdx, warnings);
 
         let coverImg = null, coverPdf = null;
         if (bkState.coverBytes) {
           if (bkState.coverMime === 'application/pdf' || bkState.coverFile?.name?.toLowerCase().endsWith('.pdf')) {
-            const cDoc = await PDFDocument.load(bkState.coverBytes, { ignoreEncryption: true });
+            const cDoc = await PDFDocument.load(bkState.coverBytes.slice(), { ignoreEncryption: true });
             coverPdf = (await outDoc.embedPdf(cDoc, [0]))[0];
-          } else if (bkState.coverMime?.includes('png')) coverImg = await outDoc.embedPng(bkState.coverBytes);
-          else coverImg = await outDoc.embedJpg(bkState.coverBytes);
+          } else if (bkState.coverMime?.includes('png')) {
+            coverImg = await outDoc.embedPng(bkState.coverBytes.slice());
+          } else {
+            coverImg = await outDoc.embedJpg(bkState.coverBytes.slice());
+          }
         }
 
         const impPreset = PAPER_PRESETS[document.getElementById('bkImpositionPreset').value] || PAPER_PRESETS.A4_LANDSCAPE;
@@ -1478,6 +1565,9 @@
             const s = Math.min(w / ep.width, h / ep.height);
             const dw = ep.width * s, dh = ep.height * s;
             page.drawPage(ep, { x: x + (w - dw) / 2, y: y + (h - dh) / 2, width: dw, height: dh });
+          } else {
+            warnings.push(`第 ${item.index + 1} 頁缺少嵌入資源，已繪製提示文字`);
+            page.drawText(`[Page ${item.index + 1} fallback]`, { x: x + 12, y: y + h / 2, size: 10 });
           }
         };
 
@@ -1490,63 +1580,85 @@
             drawSlot(page, item, 0, 0, w, h);
           }
         } else {
-          const halfW = finalSize.width / 2;
+          const scaleX = finalSize.width / impPreset.width;
+          const scaleY = finalSize.height / impPreset.height;
+          const halfW = (impPreset.width / 2) * scaleX;
+          const fullH = impPreset.height * scaleY;
           for (const sh of bkState.sheets) {
             const page = outDoc.addPage([finalSize.width, finalSize.height]);
-            drawSlot(page, sh.left, 0, 0, halfW, finalSize.height);
-            drawSlot(page, sh.right, halfW, 0, halfW, finalSize.height);
+            drawSlot(page, sh.left, 0, 0, halfW, fullH);
+            drawSlot(page, sh.right, halfW, 0, halfW, fullH);
           }
         }
 
         const outBytes = await outDoc.save();
         const expected = mode === 'single' ? bkState.sequence.length : bkState.sheets.length;
         const emptyPages = [];
+        let actualPages = expected;
+
         if (window.pdfjsLib) {
           const vDoc = await pdfjsLib.getDocument({ data: outBytes.slice() }).promise;
-          for (let p = 1; p <= vDoc.numPages; p++) {
+          actualPages = vDoc.numPages;
+          for (let p = 1; p <= actualPages; p++) {
             try {
               const pg = await vDoc.getPage(p);
               const vp = pg.getViewport({ scale: 0.12 });
               const c = document.createElement('canvas');
-              c.width = Math.max(1, Math.floor(vp.width)); c.height = Math.max(1, Math.floor(vp.height));
+              c.width = Math.max(1, Math.floor(vp.width));
+              c.height = Math.max(1, Math.floor(vp.height));
               await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
-            } catch { emptyPages.push(p); }
+            } catch {
+              emptyPages.push(p);
+            }
           }
         }
 
+        warnings.forEach((w) => bkLog(w, 'warn'));
+
         const vBox = document.getElementById('bkVerifyBox');
         vBox.classList.remove('hidden');
-        vBox.className = 'rounded-xl border p-3 text-xs bg-emerald-50 border-emerald-200 text-emerald-900';
-        vBox.innerHTML = `<div class="font-bold">防空白頁驗證完成</div><div>預期 ${expected} 頁 · 異常頁：${emptyPages.join(', ') || '無'}</div>`;
+        const ok = actualPages === expected && emptyPages.length === 0 && warnings.length === 0;
+        vBox.className = ok
+          ? 'rounded-xl border p-3 text-xs bg-emerald-50 border-emerald-200 text-emerald-900'
+          : 'rounded-xl border p-3 text-xs bg-amber-50 border-amber-300 text-amber-950';
+        vBox.innerHTML = `<div class="font-bold">${ok ? '防空白頁驗證通過' : '驗證提醒'}</div><div>實際 ${actualPages} / 預期 ${expected} 頁 · 異常頁：${emptyPages.join(', ') || '無'} · 警告：${warnings.length}</div>`;
 
         const fname = mode === 'single' ? 'booklet_single_order.pdf' : 'booklet_imposition_print.pdf';
         triggerDownload(outBytes, fname, 'application/pdf');
-        bkLog(`已下載 ${fname}`);
+        bkLog(`已下載 ${fname}（${actualPages} 頁）`);
 
         document.getElementById('modalSheetSize').textContent = `${finalSize.label}（${(finalSize.width * PT_TO_MM).toFixed(1)} × ${(finalSize.height * PT_TO_MM).toFixed(1)} mm）`;
-        document.getElementById('modalVerifySummary').textContent = `防空白頁檢查：預期 ${expected} 頁，異常頁：${emptyPages.join(', ') || '無'}。`;
+        document.getElementById('modalVerifySummary').textContent = `防空白頁檢查：實際 ${actualPages} / 預期 ${expected} 頁，異常頁：${emptyPages.join(', ') || '無'}。`;
         document.getElementById('printModal').classList.remove('hidden');
       } catch (err) {
         bkLog(`匯出失敗：${err.message}`, 'error');
         showToast('匯出小冊子 PDF 失敗', 'error');
+      } finally {
+        btnSingle.disabled = false;
+        btnImp.disabled = false;
       }
     }
 
-    // Bindings
-    setupDropzone('wmDropzone', 'wmFileInput', handleWatermarkFile);
-    setupDropzone('spDropzone', 'spFileInput', handleSplitFile);
-    setupDropzone('bkDropZone', 'bkFileInput', handleBookletFile);
+    // ==================== INIT BINDINGS ====================
+    bindUploadZone('wmDropzone', 'wmFileInput', handleWatermarkFile);
+    bindUploadZone('spDropzone', 'spFileInput', handleSplitFile);
+    bindUploadZone('bkDropZone', 'bkFileInput', handleBookletFile);
 
     document.getElementById('bkCoverInput').addEventListener('change', async (e) => {
       const f = e.target.files?.[0];
       if (!f) return;
-      bkState.coverFile = f; bkState.coverMime = f.type; bkState.coverBytes = new Uint8Array(await f.arrayBuffer());
+      bkState.coverFile = f;
+      bkState.coverMime = f.type;
+      bkState.coverBytes = new Uint8Array(await f.arrayBuffer());
       document.getElementById('bkClearCoverBtn').classList.remove('hidden');
+      e.target.value = '';
       rebuildBookletPlan();
     });
+
     document.getElementById('bkClearCoverBtn').addEventListener('click', () => {
-      bkState.coverFile = null; bkState.coverBytes = null; bkState.coverMime = null;
-      document.getElementById('bkCoverInput').value = '';
+      bkState.coverFile = null;
+      bkState.coverBytes = null;
+      bkState.coverMime = null;
       document.getElementById('bkClearCoverBtn').classList.add('hidden');
       rebuildBookletPlan();
     });
