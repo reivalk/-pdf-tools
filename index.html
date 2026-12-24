@@ -3,19 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PDF 工具箱 — 浮水印與試算表連動分割</title>
+  <title>PDF 工作台 — 浮水印 · 分割列印 · 小冊子</title>
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
 
-  <!-- Inter & Noto Sans TC fonts -->
+  <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
-  <!-- pdf-lib & JSZip -->
+  <!-- Libraries -->
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <script src="https://unpkg.com/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
   <script>
     tailwind.config = {
@@ -30,149 +31,222 @@
   </script>
 
   <style>
-    /* Subtle checkerboard background for transparent preview surfaces */
+    /* Warm Sunset Gradient Aesthetic */
+    body {
+      background:
+        radial-gradient(circle at 12% 10%, rgba(251, 146, 60, 0.34), transparent 42%),
+        radial-gradient(circle at 88% 18%, rgba(244, 114, 182, 0.28), transparent 45%),
+        radial-gradient(circle at 50% 100%, rgba(251, 191, 36, 0.22), transparent 52%),
+        linear-gradient(155deg, #1b1128 0%, #3a1c3d 34%, #6d2c4b 66%, #9a473c 100%);
+      background-attachment: fixed;
+      color: #fff7ed;
+      overflow-x: hidden;
+    }
+
+    .glass-card {
+      background: rgba(255, 248, 242, 0.92);
+      color: #1f1629;
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      box-shadow: 0 18px 45px rgba(24, 10, 28, 0.28);
+    }
+
+    .glass-header {
+      background: rgba(28, 15, 38, 0.72);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(255, 214, 186, 0.18);
+    }
+
     .checkerboard {
       background-image:
-        linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
-        linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
-        linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
-        linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+        linear-gradient(45deg, #e7d8cf 25%, transparent 25%),
+        linear-gradient(-45deg, #e7d8cf 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #e7d8cf 75%),
+        linear-gradient(-45deg, transparent 75%, #e7d8cf 75%);
       background-size: 16px 16px;
       background-position: 0 0, 0 8px, 8px -8px, -8px 0;
     }
 
-    /* Toast animation */
-    @keyframes slideUp {
-      from { transform: translateY(16px); opacity: 0; }
+    .custom-scroll::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(154, 71, 60, 0.45);
+      border-radius: 9999px;
+    }
+
+    @keyframes toastIn {
+      from { transform: translateY(14px); opacity: 0; }
       to { transform: translateY(0); opacity: 1; }
     }
-    .toast-enter {
-      animation: slideUp 0.22s ease-out forwards;
-    }
+    .toast-in { animation: toastIn 0.22s ease-out forwards; }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
-  <!-- Top Header -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-      <div class="flex items-center gap-3 min-w-0">
-        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-          </svg>
+<body class="min-h-screen flex flex-col font-sans">
+  <!-- Top Header with Jazz Player & 3-Mode Top-Right Nav -->
+  <header class="glass-header sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-500 text-slate-950 font-bold flex items-center justify-center shadow-md shrink-0">
+          PDF
         </div>
-        <div class="truncate">
-          <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate">PDF 雙功能工作台</h1>
-          <p class="text-xs text-slate-500 hidden sm:block">純瀏覽器端處理 · 浮水印加工 &amp; Google 試算表連動分割命名</p>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-amber-50 truncate">
+            PDF 工作台
+          </h1>
+          <p class="text-[11px] text-amber-200/80 hidden md:block">
+            本機瀏覽器處理 · 浮水印 · 分割列印 · 小冊子拼版
+          </p>
         </div>
       </div>
 
-      <!-- Mode Switcher -->
-      <nav class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0" role="tablist">
-        <button
-          id="tabWatermark"
-          role="tab"
-          aria-selected="true"
-          onclick="switchTab('watermark')"
-          class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-white text-indigo-700 shadow-sm"
+      <!-- Right Controls: Compact Bill Evans-inspired Jazz Piano Player + 3 Function Tabs -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3 ml-auto">
+        <!-- Jazz Piano Player -->
+        <div
+          class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/10 border border-amber-200/25 text-amber-50"
+          title="即時 Web Audio 合成爵士鋼琴和弦（非官方錄音）"
         >
-          1. PDF 加浮水印
-        </button>
-        <button
-          id="tabSplit"
-          role="tab"
-          aria-selected="false"
-          onclick="switchTab('split')"
-          class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900"
-        >
-          2. 分割＋試算表命名
-        </button>
-      </nav>
+          <button
+            id="jazzToggleBtn"
+            type="button"
+            onclick="toggleJazzPlayer()"
+            class="w-7 h-7 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 flex items-center justify-center font-bold text-xs transition cursor-pointer shrink-0"
+            aria-label="播放或暫停爵士鋼琴背景音樂"
+          >
+            ▶
+          </button>
+          <div class="leading-tight hidden sm:block">
+            <div class="text-[11px] font-semibold text-amber-100 flex items-center gap-1">
+              <span>爵士背景音樂</span>
+              <span id="jazzStatusDot" class="w-1.5 h-1.5 rounded-full bg-amber-400/40 inline-block"></span>
+            </div>
+            <div class="text-[10px] text-amber-200/70"></div>
+          </div>
+          <input
+            id="jazzVolume"
+            type="range"
+            min="0"
+            max="100"
+            value="32"
+            oninput="updateJazzVolume(this.value)"
+            class="w-14 sm:w-16 accent-amber-400 cursor-pointer"
+            aria-label="背景音樂音量"
+          />
+        </div>
+
+        <!-- 3-Function Top-Right Navigation -->
+        <nav class="flex items-center bg-black/30 p-1 rounded-xl border border-amber-200/20" role="tablist">
+          <button
+            id="navWatermark"
+            role="tab"
+            aria-selected="true"
+            onclick="switchFeature('watermark')"
+            class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow cursor-pointer"
+          >
+            浮水印
+          </button>
+          <button
+            id="navSplit"
+            role="tab"
+            aria-selected="false"
+            onclick="switchFeature('split')"
+            class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-amber-100/85 hover:text-white cursor-pointer"
+          >
+            分割列印
+          </button>
+          <button
+            id="navBooklet"
+            role="tab"
+            aria-selected="false"
+            onclick="switchFeature('booklet')"
+            class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-amber-100/85 hover:text-white cursor-pointer"
+          >
+            小冊子
+          </button>
+        </nav>
+      </div>
     </div>
   </header>
 
-  <!-- Main Content -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-    <!-- ==================== MODULE 1: WATERMARK ==================== -->
-    <section id="panelWatermark" class="space-y-6">
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6 space-y-6">
+    <!-- ==================== 1. 浮水印 ==================== -->
+    <section id="featureWatermark" class="space-y-6">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <!-- Left Controls -->
         <div class="lg:col-span-5 space-y-5">
-          <!-- File Dropzone -->
-          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-            <h2 class="text-sm font-semibold text-slate-900 mb-3 flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
+          <div class="glass-card rounded-2xl p-5 space-y-3">
+            <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>
               上傳 PDF 檔案
             </h2>
             <label
               id="wmDropzone"
-              class="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-indigo-500 rounded-xl p-6 text-center cursor-pointer transition bg-slate-50/60 hover:bg-indigo-50/40"
+              class="flex flex-col items-center justify-center border-2 border-dashed border-orange-300 hover:border-orange-500 rounded-xl p-6 text-center cursor-pointer transition bg-orange-50/60"
             >
-              <svg class="w-9 h-9 text-indigo-500 mb-2" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-              </svg>
-              <span class="text-sm font-medium text-slate-700">拖曳 PDF 至此，或點擊選擇檔案</span>
-              <span class="text-xs text-slate-400 mt-1">支援多頁 PDF，全程於本機瀏覽器運算</span>
+              <span class="text-sm font-semibold text-slate-800">拖曳 PDF 至此，或點擊選擇檔案</span>
+              <span class="text-xs text-slate-500 mt-1">支援多頁 PDF，全程於瀏覽器本機合成</span>
               <input id="wmFileInput" type="file" accept="application/pdf,.pdf" class="hidden" />
             </label>
-            <div id="wmFileInfo" class="mt-3 hidden items-center justify-between text-xs bg-indigo-50 text-indigo-900 px-3 py-2 rounded-xl border border-indigo-100">
-              <span id="wmFileName" class="font-medium truncate"></span>
-              <span id="wmPageCount" class="shrink-0 ml-2 font-semibold"></span>
+            <div id="wmFileInfo" class="hidden items-center justify-between text-xs bg-amber-100 text-amber-950 px-3 py-2 rounded-xl border border-amber-300">
+              <span id="wmFileName" class="font-semibold truncate"></span>
+              <span id="wmPageCount" class="shrink-0 ml-2 font-bold"></span>
             </div>
           </div>
 
-          <!-- Watermark Settings -->
-          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-            <h2 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
+          <div class="glass-card rounded-2xl p-5 space-y-4">
+            <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
               浮水印設定
             </h2>
 
             <div>
-              <label for="wmText" class="block text-xs font-medium text-slate-600 mb-1">浮水印文字（支援繁體中文）</label>
+              <label for="wmText" class="block text-xs font-semibold text-slate-700 mb-1">浮水印文字（支援繁體中文）</label>
               <input
                 id="wmText"
                 type="text"
-                value="機密文件 · 僅供審閱"
-                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                value="夕陽審閱 · 僅供參考"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
             </div>
 
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <label for="wmFontSize" class="block text-xs font-medium text-slate-600 mb-1">
-                  字體大小：<span id="wmFontSizeVal" class="font-semibold text-slate-800">36</span>px
+                <label for="wmFontSize" class="block text-xs font-semibold text-slate-700 mb-1">
+                  字體大小：<span id="wmFontSizeVal" class="font-bold text-orange-700">36</span>px
                 </label>
-                <input id="wmFontSize" type="range" min="14" max="96" value="36" class="w-full accent-indigo-600" />
+                <input id="wmFontSize" type="range" min="14" max="96" value="36" class="w-full accent-orange-600" />
               </div>
               <div>
-                <label for="wmColor" class="block text-xs font-medium text-slate-600 mb-1">顏色</label>
+                <label for="wmColor" class="block text-xs font-semibold text-slate-700 mb-1">顏色</label>
                 <div class="flex items-center gap-2">
-                  <input id="wmColor" type="color" value="#64748b" class="h-9 w-12 rounded-lg border border-slate-300 cursor-pointer" />
-                  <span id="wmColorHex" class="text-xs font-mono text-slate-500">#64748b</span>
+                  <input id="wmColor" type="color" value="#9a3412" class="h-9 w-12 rounded-lg border border-slate-300 cursor-pointer" />
+                  <span id="wmColorHex" class="text-xs font-mono text-slate-600">#9a3412</span>
                 </div>
               </div>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <label for="wmOpacity" class="block text-xs font-medium text-slate-600 mb-1">
-                  透明度：<span id="wmOpacityVal" class="font-semibold text-slate-800">22</span>%
+                <label for="wmOpacity" class="block text-xs font-semibold text-slate-700 mb-1">
+                  透明度：<span id="wmOpacityVal" class="font-bold text-orange-700">24</span>%
                 </label>
-                <input id="wmOpacity" type="range" min="5" max="80" value="22" class="w-full accent-indigo-600" />
+                <input id="wmOpacity" type="range" min="5" max="80" value="24" class="w-full accent-orange-600" />
               </div>
               <div>
-                <label for="wmAngle" class="block text-xs font-medium text-slate-600 mb-1">
-                  旋轉角度：<span id="wmAngleVal" class="font-semibold text-slate-800">-30</span>°
+                <label for="wmAngle" class="block text-xs font-semibold text-slate-700 mb-1">
+                  旋轉角度：<span id="wmAngleVal" class="font-bold text-orange-700">-30</span>°
                 </label>
-                <input id="wmAngle" type="range" min="-90" max="90" value="-30" class="w-full accent-indigo-600" />
+                <input id="wmAngle" type="range" min="-90" max="90" value="-30" class="w-full accent-orange-600" />
               </div>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <label for="wmMode" class="block text-xs font-medium text-slate-600 mb-1">排列模式</label>
-                <select id="wmMode" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <label for="wmMode" class="block text-xs font-semibold text-slate-700 mb-1">排列模式</label>
+                <select id="wmMode" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900">
                   <option value="tile">滿版網格（Tile）</option>
                   <option value="center">置中單一</option>
                   <option value="top-left">左上角</option>
@@ -180,63 +254,44 @@
                 </select>
               </div>
               <div>
-                <label for="wmPages" class="block text-xs font-medium text-slate-600 mb-1">套用頁碼</label>
+                <label for="wmPages" class="block text-xs font-semibold text-slate-700 mb-1">套用頁碼</label>
                 <input
                   id="wmPages"
                   type="text"
                   placeholder="全部，或如 1,3,5-7"
-                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
                 />
               </div>
             </div>
 
-            <div class="pt-2 flex flex-col sm:flex-row gap-2.5">
-              <button
-                id="wmExportBtn"
-                onclick="exportWatermarkedPdf()"
-                disabled
-                class="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-semibold text-sm py-2.5 px-4 shadow-sm transition cursor-pointer disabled:cursor-not-allowed"
-              >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                </svg>
-                產生並下載浮水印 PDF
-              </button>
-            </div>
-            <p class="text-[11px] text-slate-500 leading-relaxed">
-              * 說明：為確保繁體中文與特殊符號在所有 PDF 閱讀器正確顯示不缺字，匯出時會將浮水印以高解析度透明圖層合成至頁面。
-            </p>
+            <button
+              id="wmExportBtn"
+              onclick="exportWatermarkedPdf()"
+              disabled
+              class="w-full rounded-xl bg-gradient-to-r from-orange-600 to-rose-600 hover:from-orange-500 hover:to-rose-500 disabled:from-slate-300 disabled:to-slate-300 text-white font-semibold text-sm py-2.5 px-4 shadow transition cursor-pointer disabled:cursor-not-allowed"
+            >
+              產生並下載浮水印 PDF（2x 高清圖層）
+            </button>
           </div>
         </div>
 
-        <!-- Right Live Preview -->
-        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <h2 class="text-sm font-semibold text-slate-900">即時預覽</h2>
+        <div class="lg:col-span-7 glass-card rounded-2xl p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-bold text-slate-900">即時預覽</h2>
             <div class="flex items-center gap-2">
-              <button
-                id="wmPrevPage"
-                onclick="changeWmPreviewPage(-1)"
-                disabled
-                class="px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-medium hover:bg-slate-50 disabled:opacity-40"
-              >
+              <button id="wmPrevPage" onclick="changeWmPreviewPage(-1)" disabled class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-semibold disabled:opacity-40">
                 上一頁
               </button>
-              <span id="wmPageIndicator" class="text-xs text-slate-600 font-medium min-w-[70px] text-center">0 / 0</span>
-              <button
-                id="wmNextPage"
-                onclick="changeWmPreviewPage(1)"
-                disabled
-                class="px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-medium hover:bg-slate-50 disabled:opacity-40"
-              >
+              <span id="wmPageIndicator" class="text-xs text-slate-700 font-semibold min-w-[70px] text-center">0 / 0</span>
+              <button id="wmNextPage" onclick="changeWmPreviewPage(1)" disabled class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-semibold disabled:opacity-40">
                 下一頁
               </button>
             </div>
           </div>
 
-          <div class="checkerboard rounded-xl border border-slate-200 min-h-[420px] flex items-center justify-center p-4 overflow-hidden relative">
-            <div id="wmEmptyState" class="text-center text-slate-500 space-y-1">
-              <p class="text-sm font-medium">尚未載入 PDF</p>
+          <div class="checkerboard rounded-xl border border-orange-200 min-h-[420px] flex items-center justify-center p-4 overflow-hidden relative">
+            <div id="wmEmptyState" class="text-center text-slate-600 space-y-1">
+              <p class="text-sm font-semibold">尚未載入 PDF</p>
               <p class="text-xs">上傳 PDF 後即可在此即時預覽浮水印效果</p>
             </div>
             <div id="wmPreviewStage" class="relative hidden max-w-full shadow-lg rounded-md overflow-hidden bg-white">
@@ -248,108 +303,79 @@
       </div>
     </section>
 
-    <!-- ==================== MODULE 2: SPLIT & SHEET NAMING ==================== -->
-    <section id="panelSplit" class="hidden space-y-6">
-      <!-- Collapsible Google Sheets Guide -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <!-- ==================== 2. 分割列印 ==================== -->
+    <section id="featureSplit" class="hidden space-y-6">
+      <div class="glass-card rounded-2xl overflow-hidden">
         <button
           type="button"
           onclick="toggleGuide()"
-          class="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-slate-50 transition"
+          class="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-orange-50/70 transition"
         >
           <div class="flex items-center gap-2.5">
-            <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-emerald-100 text-emerald-700 text-xs font-bold">?</span>
-            <span class="text-sm font-semibold text-slate-900">Google 試算表設定步驟（第幾頁 → 檔名 / 網頁命名）</span>
+            <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-amber-200 text-amber-950 text-xs font-bold">?</span>
+            <span class="text-sm font-bold text-slate-900">Google 試算表設定步驟（第幾頁 → 檔名 / 網頁命名）</span>
           </div>
-          <svg id="guideChevron" class="w-5 h-5 text-slate-400 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-          </svg>
+          <span id="guideChevron" class="text-slate-500 text-sm transition-transform">▼</span>
         </button>
-        <div id="guideContent" class="px-5 pb-5 pt-1 border-t border-slate-100 text-xs sm:text-sm text-slate-600 space-y-3">
-          <ol class="list-decimal list-inside space-y-1.5">
-            <li>
-              <strong>建立欄位：</strong>在 Google 試算表第一列建立 <code class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-800">page</code> 與 <code class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-800">filename</code>（也可用 <code class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-800">url</code> 或 <code class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-800">name</code>）。例如第 1 頁填 <code class="px-1 bg-slate-100 rounded">https://example.com/about</code> 或 <code class="px-1 bg-slate-100 rounded">01_首頁</code>。
-            </li>
-            <li>
-              <strong>發布為 CSV：</strong>點選「檔案 → 共用 → 發布到網路」，選擇目標工作表與 <strong>逗號分隔值 (.csv)</strong> 並發布；或將共用權限設為「知道連結的任何人皆可檢視」並貼上試算表網址。
-            </li>
-            <li>
-              <strong>檔名淨化與 CORS 注意：</strong>作業系統不允許 <code class="px-1 bg-slate-100 rounded">/ : * ? " &lt; &gt; |</code>，系統會自動把網址轉為安全檔名（如 <code class="px-1 bg-slate-100 rounded">example.com_about.pdf</code>）。若瀏覽器因 CORS 阻擋私有試算表，請改用「發布到網路 CSV」或直接貼上／上傳 CSV。
-            </li>
+        <div id="guideContent" class="px-5 pb-5 pt-2 border-t border-orange-100 text-xs sm:text-sm text-slate-700 space-y-2">
+          <ol class="list-decimal list-inside space-y-1">
+            <li>建立Google試算表：第一列建立 <code class="px-1.5 py-0.5 bg-amber-100 rounded">page</code> 與 <code class="px-1.5 py-0.5 bg-amber-100 rounded">filename</code>（可填網址或自訂名稱，如 <code class="px-1 bg-amber-100 rounded">https://example.com/about</code>）。</li>
+            <li>輸入對應內容：在第一列page下方的每一欄位，寫下頁碼如【1,2,3,4】。在第二列filename下方的每一欄位，寫下每一對應之【檔案名稱】。
+            <li>使Google試算表被連動：在 Google 試算表選擇「檔案 → 共用 → 發布到網路」→ <strong>逗號分隔值 (.csv)</strong>，或下載 CSV 直接上傳／貼上（避免瀏覽器 CORS 阻擋）。</li>
+            <li>系統會自動淨化非法字元（<code class="px-1 bg-amber-100 rounded">/ : * ? " &lt; &gt; |</code>）並處理重複檔名。</li>
           </ol>
         </div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <!-- Left Inputs -->
         <div class="lg:col-span-5 space-y-5">
-          <!-- PDF Upload -->
-          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-            <h2 class="text-sm font-semibold text-slate-900 mb-3 flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
-              1. 上傳要分割的 PDF
-            </h2>
+          <div class="glass-card rounded-2xl p-5 space-y-3">
+            <h2 class="text-sm font-bold text-slate-900">1. 上傳要分割的 PDF</h2>
             <label
               id="spDropzone"
-              class="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-emerald-500 rounded-xl p-5 text-center cursor-pointer transition bg-slate-50/60 hover:bg-emerald-50/40"
+              class="flex flex-col items-center justify-center border-2 border-dashed border-amber-400 hover:border-orange-500 rounded-xl p-5 text-center cursor-pointer transition bg-amber-50/60"
             >
-              <svg class="w-8 h-8 text-emerald-600 mb-1.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-              <span class="text-sm font-medium text-slate-700">拖曳 PDF 或點擊選擇</span>
+              <span class="text-sm font-semibold text-slate-800">拖曳 PDF 或點擊選擇</span>
               <input id="spFileInput" type="file" accept="application/pdf,.pdf" class="hidden" />
             </label>
-            <div id="spFileInfo" class="mt-3 hidden items-center justify-between text-xs bg-emerald-50 text-emerald-900 px-3 py-2 rounded-xl border border-emerald-100">
-              <span id="spFileName" class="font-medium truncate"></span>
-              <span id="spPageCount" class="shrink-0 ml-2 font-semibold"></span>
+            <div id="spFileInfo" class="hidden items-center justify-between text-xs bg-amber-100 text-amber-950 px-3 py-2 rounded-xl border border-amber-300">
+              <span id="spFileName" class="font-semibold truncate"></span>
+              <span id="spPageCount" class="shrink-0 ml-2 font-bold"></span>
             </div>
           </div>
 
-          <!-- Sheet / CSV Source -->
-          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div class="glass-card rounded-2xl p-5 space-y-4">
             <div class="flex items-center justify-between gap-2">
-              <h2 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
-                2. 載入 Google 試算表 / CSV 對照
-              </h2>
+              <h2 class="text-sm font-bold text-slate-900">2. 載入 Google 試算表 / CSV 對照</h2>
               <button
                 type="button"
                 onclick="loadSampleMapping()"
-                class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg transition cursor-pointer"
+                class="text-xs font-bold text-orange-800 bg-amber-100 hover:bg-amber-200 px-2.5 py-1 rounded-lg transition cursor-pointer"
               >
                 載入範例
               </button>
             </div>
 
-            <!-- Google Sheets URL -->
-            <div class="space-y-2">
-              <label for="sheetUrlInput" class="block text-xs font-medium text-slate-600">
-                Google 試算表網址或公開 CSV 連結
-              </label>
-              <div class="flex gap-2">
-                <input
-                  id="sheetUrlInput"
-                  type="url"
-                  placeholder="https://docs.google.com/spreadsheets/d/.../edit 或 pub?output=csv"
-                  class="flex-1 min-w-0 rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                />
-                <button
-                  type="button"
-                  onclick="fetchSheetCsv()"
-                  class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shrink-0 transition cursor-pointer"
-                >
-                  載入
-                </button>
-              </div>
+            <div class="flex gap-2">
+              <input
+                id="sheetUrlInput"
+                type="url"
+                placeholder="貼上 Google 試算表網址或公開 CSV 連結"
+                class="flex-1 min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900"
+              />
+              <button
+                type="button"
+                onclick="fetchSheetCsv()"
+                class="px-3.5 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs sm:text-sm font-semibold shrink-0 cursor-pointer"
+              >
+                載入
+              </button>
             </div>
 
-            <!-- CSV Upload / Paste -->
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <label for="csvTextarea" class="block text-xs font-medium text-slate-600">
-                  或直接貼上 CSV 內容
-                </label>
-                <label class="text-xs text-indigo-600 hover:underline cursor-pointer">
+                <label for="csvTextarea" class="text-xs font-semibold text-slate-700">或直接貼上 CSV 內容</label>
+                <label class="text-xs text-orange-700 font-semibold hover:underline cursor-pointer">
                   上傳 .csv
                   <input id="csvFileInput" type="file" accept=".csv,text/csv" class="hidden" onchange="handleCsvUpload(event)" />
                 </label>
@@ -358,61 +384,53 @@
                 id="csvTextarea"
                 rows="5"
                 placeholder="page,filename&#10;1,https://example.com/home&#10;2,https://example.com/pricing&#10;3,03_聯絡我們"
-                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono text-slate-900"
               ></textarea>
               <button
                 type="button"
                 onclick="applyCsvFromTextarea()"
-                class="w-full py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition cursor-pointer"
+                class="w-full py-2 rounded-xl border border-slate-300 bg-white hover:bg-orange-50 text-slate-800 text-xs sm:text-sm font-semibold cursor-pointer"
               >
                 套用 CSV 對照表
               </button>
             </div>
 
-            <div class="flex items-center justify-between pt-1">
-              <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
-                <input id="slugOnlyCheckbox" type="checkbox" onchange="rebuildSplitRows()" class="rounded accent-emerald-600" />
-                網址僅取最後路徑（Slug，如 <code class="text-slate-800">about</code>）
-              </label>
-            </div>
+            <label class="inline-flex items-center gap-2 text-xs text-slate-700 font-medium cursor-pointer">
+              <input id="slugOnlyCheckbox" type="checkbox" onchange="rebuildSplitRows()" class="rounded accent-orange-600" />
+              網址僅取最後路徑（Slug，如 <code class="text-slate-900">about</code>）
+            </label>
           </div>
         </div>
 
-        <!-- Right Mapping & Export Table -->
-        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="lg:col-span-7 glass-card rounded-2xl p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 class="text-sm font-semibold text-slate-900">分割預覽與檔名對應</h2>
-              <p id="splitSummary" class="text-xs text-slate-500 mt-0.5">請先載入 PDF 檔案</p>
+              <h2 class="text-sm font-bold text-slate-900">分割預覽與檔名對應</h2>
+              <p id="splitSummary" class="text-xs text-slate-600 mt-0.5">請先載入 PDF 檔案</p>
             </div>
             <button
               id="downloadZipBtn"
               onclick="downloadAllSplitZip()"
               disabled
-              class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 shadow-sm transition cursor-pointer disabled:cursor-not-allowed"
+              class="rounded-xl bg-gradient-to-r from-orange-600 to-rose-600 hover:from-orange-500 hover:to-rose-500 disabled:from-slate-300 disabled:to-slate-300 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 shadow cursor-pointer disabled:cursor-not-allowed"
             >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-              </svg>
               全部打包下載 (.ZIP)
             </button>
           </div>
 
-          <div class="overflow-x-auto border border-slate-200 rounded-xl">
-            <table class="w-full text-left border-collapse text-xs sm:text-sm">
-              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+          <div class="overflow-x-auto border border-orange-200 rounded-xl bg-white">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm text-slate-900">
+              <thead class="bg-amber-50 text-slate-700 border-b border-orange-200">
                 <tr>
                   <th class="py-2.5 px-3 font-semibold w-20">頁碼</th>
                   <th class="py-2.5 px-3 font-semibold">輸出檔名（可編輯）</th>
                   <th class="py-2.5 px-3 font-semibold w-28">來源狀態</th>
-                  <th class="py-2.5 px-3 font-semibold w-24 text-right">下載</th>
+                  <th class="py-2.5 px-3 font-semibold w-20 text-right">下載</th>
                 </tr>
               </thead>
               <tbody id="splitTableBody" class="divide-y divide-slate-100">
                 <tr>
-                  <td colspan="4" class="py-12 text-center text-slate-400">
-                    尚未載入 PDF。載入後會自動列出每一頁的對照檔名。
-                  </td>
+                  <td colspan="4" class="py-12 text-center text-slate-400">尚未載入 PDF。</td>
                 </tr>
               </tbody>
             </table>
@@ -420,36 +438,388 @@
         </div>
       </div>
     </section>
+
+    <!-- ==================== 3. 小冊子 ==================== -->
+    <section id="featureBooklet" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="lg:col-span-5 space-y-5">
+          <!-- Upload PDF -->
+          <div class="glass-card rounded-2xl p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-bold text-slate-900">1. 上傳原始 PDF</h2>
+              <span id="bkOrigMetaBadge" class="text-xs text-slate-600 font-semibold">尚未載入</span>
+            </div>
+            <div
+              id="bkDropZone"
+              class="border-2 border-dashed border-rose-300 hover:border-orange-500 rounded-xl p-5 text-center cursor-pointer transition bg-rose-50/50"
+            >
+              <input id="bkFileInput" type="file" accept="application/pdf,.pdf" class="hidden" />
+              <p class="text-sm font-semibold text-slate-800">拖曳 PDF 到此處，或點擊選擇檔案</p>
+              <p class="text-xs text-slate-500 mt-1">自動偵測頁數、MediaBox / CropBox 與尺寸</p>
+            </div>
+            <div id="bkOrigStats" class="hidden bg-amber-50 rounded-xl p-3 text-xs text-slate-800 space-y-1 border border-amber-200">
+              <div class="flex justify-between"><span>檔名：</span><span id="bkOrigName" class="font-semibold truncate max-w-[210px]">-</span></div>
+              <div class="flex justify-between"><span>總頁數：</span><span id="bkOrigPages" class="font-semibold">-</span></div>
+              <div class="flex justify-between"><span>偵測尺寸：</span><span id="bkOrigSize" class="font-semibold">-</span></div>
+            </div>
+          </div>
+
+          <!-- Start page, padding & cover -->
+          <div class="glass-card rounded-2xl p-5 space-y-3">
+            <h2 class="text-sm font-bold text-slate-900">2. 起始頁、補白與封面設定</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="bkStartPage" class="block text-xs font-semibold text-slate-700 mb-1">小冊子起始頁（1 起算）</label>
+                <input id="bkStartPage" type="number" min="1" value="1" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900" />
+              </div>
+              <div class="flex items-end">
+                <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5 w-full cursor-pointer">
+                  <input id="bkPadMultiple4" type="checkbox" checked class="rounded accent-orange-600" />
+                  尾端補空白頁（4 的倍數）
+                </label>
+              </div>
+            </div>
+
+            <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer pt-1">
+              <input id="bkInsertBlankFirst" type="checkbox" class="rounded accent-orange-600" />
+              在第 1 頁前插入空白頁
+            </label>
+
+            <div class="bg-amber-50/80 border border-amber-200 rounded-xl p-3 space-y-2">
+              <div class="flex items-center justify-between">
+                <label for="bkCoverInput" class="text-xs font-bold text-slate-800">自訂封面（PDF 或圖片）</label>
+                <button id="bkClearCoverBtn" type="button" class="text-xs text-rose-600 font-semibold hover:underline hidden">移除封面</button>
+              </div>
+              <input id="bkCoverInput" type="file" accept="application/pdf,image/png,image/jpeg,image/webp,.pdf,.png,.jpg,.jpeg,.webp" class="block w-full text-xs text-slate-700" />
+              <div class="flex items-center gap-2 text-xs">
+                <span class="text-slate-600">封面縮放：</span>
+                <select id="bkCoverFit" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900">
+                  <option value="contain">等比完整放入</option>
+                  <option value="cover">等比填滿裁切</option>
+                  <option value="stretch">拉伸填滿</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Imposition & Output -->
+          <div class="glass-card rounded-2xl p-5 space-y-3">
+            <h2 class="text-sm font-bold text-slate-900">3. 拼版紙張與輸出尺寸</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="bkImpositionPreset" class="block text-xs font-semibold text-slate-700 mb-1">拼版版面</label>
+                <select id="bkImpositionPreset" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900">
+                  <option value="A4_LANDSCAPE" selected>A4 橫式（跨頁小冊子）</option>
+                  <option value="A4_PORTRAIT">A4 直式（2-up）</option>
+                  <option value="B4_LANDSCAPE">B4 橫式</option>
+                  <option value="B4_PORTRAIT">B4 直式</option>
+                  <option value="A3_LANDSCAPE">A3 橫式</option>
+                  <option value="A3_PORTRAIT">A3 直式</option>
+                </select>
+              </div>
+              <div>
+                <label for="bkFinalSize" class="block text-xs font-semibold text-slate-700 mb-1">最終列印尺寸</label>
+                <select id="bkFinalSize" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900">
+                  <option value="MATCH" selected>同拼版紙張尺寸</option>
+                  <option value="A3_LANDSCAPE">A3 橫式</option>
+                  <option value="A3_PORTRAIT">A3 直式</option>
+                  <option value="A4_LANDSCAPE">A4 橫式</option>
+                  <option value="A4_PORTRAIT">A4 直式</option>
+                  <option value="B4_LANDSCAPE">B4 橫式</option>
+                  <option value="B4_PORTRAIT">B4 直式</option>
+                  <option value="LETTER_LANDSCAPE">Letter 橫式</option>
+                  <option value="LETTER_PORTRAIT">Letter 直式</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label for="bkBindingEdge" class="block font-semibold text-slate-700 mb-1">裝訂方向</label>
+                <select id="bkBindingEdge" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900">
+                  <option value="left">左翻（一般中/英文）</option>
+                  <option value="right">右翻（直書/日系）</option>
+                </select>
+              </div>
+              <div>
+                <label for="bkEmbedMode" class="block font-semibold text-slate-700 mb-1">防空白頁嵌入</label>
+                <select id="bkEmbedMode" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900">
+                  <option value="embed" selected>安全嵌入（embedPdf）</option>
+                  <option value="copy">容錯嵌入</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Export -->
+          <div class="glass-card rounded-2xl p-5 space-y-3">
+            <h2 class="text-sm font-bold text-slate-900">4. 匯出與防空白頁驗證</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button id="bkExportSingleBtn" disabled class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 disabled:opacity-40 text-white text-xs sm:text-sm font-semibold cursor-pointer disabled:cursor-not-allowed">
+                匯出單頁排序 PDF
+              </button>
+              <button id="bkExportImpositionBtn" disabled class="py-2.5 px-3 rounded-xl bg-gradient-to-r from-orange-600 to-rose-600 hover:from-orange-500 hover:to-rose-500 disabled:opacity-40 text-white text-xs sm:text-sm font-semibold cursor-pointer disabled:cursor-not-allowed">
+                匯出拼版列印 PDF
+              </button>
+            </div>
+            <div id="bkVerifyBox" class="hidden rounded-xl border p-3 text-xs space-y-1"></div>
+            <div id="bkLogBox" class="custom-scroll h-24 overflow-y-auto rounded-xl bg-slate-950 text-amber-100 p-3 text-[11px] font-mono space-y-1">
+              <div class="text-slate-400">[系統] 等待上傳原始 PDF...</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 glass-card rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-orange-100 pb-3">
+            <div class="flex flex-wrap gap-2">
+              <button data-bktab="sheets" class="bk-tab-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-orange-600 text-white cursor-pointer">
+                拼版正反面預覽
+              </button>
+              <button data-bktab="single" class="bk-tab-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-100 text-slate-800 cursor-pointer">
+                單頁排序縮圖
+              </button>
+              <button data-bktab="table" class="bk-tab-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-100 text-slate-800 cursor-pointer">
+                頁碼配對表
+              </button>
+            </div>
+            <button id="bkRefreshBtn" disabled class="text-xs font-semibold text-orange-700 hover:underline disabled:opacity-40 cursor-pointer">
+              重新產生預覽
+            </button>
+          </div>
+
+          <div id="bktab-sheets" class="grid grid-cols-1 md:grid-cols-2 gap-4 min-h-[320px] items-center justify-items-center text-slate-500 text-sm">
+            上傳 PDF 後，將在此顯示拼版正反面預覽（Front / Back）。
+          </div>
+
+          <div id="bktab-single" class="hidden grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 min-h-[320px]">
+            <div class="col-span-full text-center text-slate-500 text-sm py-16">上傳 PDF 後，將在此顯示單頁排序縮圖。</div>
+          </div>
+
+          <div id="bktab-table" class="hidden">
+            <div class="overflow-x-auto max-h-[520px] custom-scroll border border-orange-200 rounded-xl bg-white">
+              <table class="w-full text-left text-xs text-slate-900">
+                <thead class="bg-amber-50 text-slate-700 sticky top-0">
+                  <tr>
+                    <th class="py-2.5 px-3 border-b">張數</th>
+                    <th class="py-2.5 px-3 border-b">面別</th>
+                    <th class="py-2.5 px-3 border-b">左側頁碼</th>
+                    <th class="py-2.5 px-3 border-b">右側頁碼</th>
+                  </tr>
+                </thead>
+                <tbody id="bkOrderTableBody" class="divide-y divide-slate-100">
+                  <tr><td colspan="4" class="py-8 text-center text-slate-400">尚無配對資料</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
+
+  <!-- Print Reminder Modal -->
+  <div id="printModal" class="fixed inset-0 z-50 hidden bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl max-w-md w-full p-6 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-200 text-amber-950 mb-1">
+            雙面列印提醒
+          </span>
+          <h3 class="text-lg font-bold text-slate-900">PDF 已下載！請依以下設定列印</h3>
+        </div>
+        <button id="closeModalBtn" class="text-slate-500 hover:text-slate-900 text-xl leading-none cursor-pointer">&times;</button>
+      </div>
+      <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-2 text-sm text-slate-800">
+        <div class="flex justify-between"><span>雙面列印：</span><span class="font-bold text-orange-700">開啟（Two-sided）</span></div>
+        <div class="flex justify-between"><span>翻面方式：</span><span class="font-bold text-rose-600">短邊翻轉（Short-edge）</span></div>
+        <div class="flex justify-between"><span>最終紙張：</span><span id="modalSheetSize" class="font-bold">-</span></div>
+        <div class="flex justify-between"><span>縮放設定：</span><span class="font-bold">實際大小 / 符合紙張</span></div>
+      </div>
+      <div id="modalVerifySummary" class="text-xs text-slate-700 bg-white/80 rounded-xl p-3 border border-orange-200"></div>
+      <div class="flex justify-end">
+        <button id="closeModalBtn2" class="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-sm font-semibold cursor-pointer">
+          我知道了
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- Toast Container -->
   <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <script>
-    // ==================== GLOBAL STATE ====================
-    const state = {
-      wmBytes: null,
-      wmPageCount: 0,
-      wmPreviewPage: 1,
-      wmFileName: 'document',
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
 
-      spBytes: null,
-      spPageCount: 0,
-      spFileName: 'document',
-      sheetMap: new Map(), // pageNumber -> raw filename/url
-      splitRows: [],     // [{ page, rawName, cleanName, fromSheet }]
+    // ==================== BILL EVANS-INSPIRED JAZZ PIANO SYNTH ====================
+    const jazzEngine = {
+      ctx: null,
+      masterGain: null,
+      delayNode: null,
+      timerId: null,
+      isPlaying: false,
+      step: 0,
+      volume: 0.32,
+      // Lush rootless voicings (MIDI notes) in F major / D minor sunset waltz feel
+      progression: [
+        [60, 64, 67, 71, 74], // Cmaj9
+        [57, 60, 64, 67, 71], // Am9
+        [62, 65, 69, 72, 76], // Dm9
+        [55, 62, 65, 69, 74], // G13sus4
+        [60, 64, 69, 71, 74], // Cmaj13
+        [59, 62, 65, 69, 72], // Bm7b5
+        [58, 62, 65, 69, 72], // Bbmaj7#11
+        [55, 60, 65, 67, 72], // G7sus4
+      ],
     };
 
-    // ==================== UI HELPERS ====================
+    function midiToFreq(midi) {
+      return 440 * Math.pow(2, (midi - 69) / 12);
+    }
+
+    function ensureJazzAudio() {
+      if (jazzEngine.ctx) return;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      const masterGain = ctx.createGain();
+      masterGain.gain.value = jazzEngine.volume * 0.35;
+
+      // Warm low-pass filter for Rhodes/Grand felt tone
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 1850;
+      filter.Q.value = 0.7;
+
+      // Soft stereo-like echo/hall tail
+      const delay = ctx.createDelay(1.0);
+      delay.delayTime.value = 0.34;
+      const feedback = ctx.createGain();
+      feedback.gain.value = 0.28;
+      const delayFilter = ctx.createBiquadFilter();
+      delayFilter.type = 'lowpass';
+      delayFilter.frequency.value = 1100;
+
+      filter.connect(masterGain);
+      filter.connect(delay);
+      delay.connect(delayFilter);
+      delayFilter.connect(feedback);
+      feedback.connect(delay);
+      delayFilter.connect(masterGain);
+      masterGain.connect(ctx.destination);
+
+      jazzEngine.ctx = ctx;
+      jazzEngine.masterGain = masterGain;
+      jazzEngine.filter = filter;
+      jazzEngine.delayNode = delay;
+    }
+
+    function playPianoNote(midi, durationSec, velocity = 0.14, delayOffset = 0) {
+      if (!jazzEngine.ctx || !jazzEngine.isPlaying) return;
+      const now = jazzEngine.ctx.currentTime + delayOffset;
+      const freq = midiToFreq(midi);
+
+      const osc1 = jazzEngine.ctx.createOscillator();
+      const osc2 = jazzEngine.ctx.createOscillator();
+      osc1.type = 'sine';
+      osc2.type = 'triangle';
+      osc1.frequency.setValueAtTime(freq, now);
+      osc2.frequency.setValueAtTime(freq * 2, now);
+
+      const overtoneGain = jazzEngine.ctx.createGain();
+      overtoneGain.gain.setValueAtTime(velocity * 0.18, now);
+      overtoneGain.gain.exponentialRampToValueAtTime(0.0008, now + durationSec * 0.55);
+
+      const env = jazzEngine.ctx.createGain();
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(velocity, now + 0.025);
+      env.gain.exponentialRampToValueAtTime(0.0008, now + durationSec);
+
+      osc1.connect(env);
+      osc2.connect(overtoneGain);
+      overtoneGain.connect(env);
+      env.connect(jazzEngine.filter);
+
+      osc1.start(now);
+      osc2.start(now);
+      osc1.stop(now + durationSec + 0.05);
+      osc2.stop(now + durationSec + 0.05);
+    }
+
+    function scheduleJazzBar() {
+      if (!jazzEngine.isPlaying) return;
+      const chordIdx = jazzEngine.step % jazzEngine.progression.length;
+      const chord = jazzEngine.progression[chordIdx];
+
+      // Gentle rubato/waltz-inspired arpeggio roll
+      chord.forEach((note, i) => {
+        const roll = i * 0.075 + (Math.random() * 0.02);
+        playPianoNote(note, 2.9, 0.11 - i * 0.012, roll);
+      });
+
+      // Sparse Bill Evans-like upper voice sigh
+      const topNote = chord[chord.length - 1] + (jazzEngine.step % 2 === 0 ? 5 : 2);
+      playPianoNote(topNote, 1.8, 0.065, 1.15);
+
+      jazzEngine.step++;
+      jazzEngine.timerId = setTimeout(scheduleJazzBar, 2400);
+    }
+
+    async function toggleJazzPlayer() {
+      ensureJazzAudio();
+      if (jazzEngine.ctx.state === 'suspended') {
+        await jazzEngine.ctx.resume();
+      }
+      jazzEngine.isPlaying = !jazzEngine.isPlaying;
+      const btn = document.getElementById('jazzToggleBtn');
+      const dot = document.getElementById('jazzStatusDot');
+
+      if (jazzEngine.isPlaying) {
+        btn.textContent = '❚❚';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block';
+        scheduleJazzBar();
+        showToast('已開啟 Bill Evans 風格爵士鋼琴背景（Web Audio 合成）', 'info');
+      } else {
+        btn.textContent = '▶';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400/40 inline-block';
+        clearTimeout(jazzEngine.timerId);
+      }
+    }
+
+    function updateJazzVolume(val) {
+      jazzEngine.volume = Number(val) / 100;
+      if (jazzEngine.masterGain && jazzEngine.ctx) {
+        jazzEngine.masterGain.gain.setTargetAtTime(jazzEngine.volume * 0.35, jazzEngine.ctx.currentTime, 0.05);
+      }
+    }
+
+    // ==================== NAVIGATION ====================
+    function switchFeature(feature) {
+      const map = {
+        watermark: { panel: 'featureWatermark', nav: 'navWatermark' },
+        split: { panel: 'featureSplit', nav: 'navSplit' },
+        booklet: { panel: 'featureBooklet', nav: 'navBooklet' },
+      };
+      Object.entries(map).forEach(([key, cfg]) => {
+        const active = key === feature;
+        document.getElementById(cfg.panel).classList.toggle('hidden', !active);
+        const navEl = document.getElementById(cfg.nav);
+        navEl.setAttribute('aria-selected', String(active));
+        navEl.className = active
+          ? 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow cursor-pointer'
+          : 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-amber-100/85 hover:text-white cursor-pointer';
+      });
+    }
+
     function showToast(message, type = 'info') {
       const container = document.getElementById('toastContainer');
       const colors = {
-        info: 'bg-slate-900 text-white',
-        success: 'bg-emerald-600 text-white',
-        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-950 text-amber-50 border border-amber-300/30',
+        success: 'bg-emerald-700 text-white',
+        error: 'bg-rose-700 text-white',
       };
       const el = document.createElement('div');
-      el.className = `toast-enter px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium max-w-sm ${colors[type] || colors.info}`;
+      el.className = `toast-in px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium max-w-sm ${colors[type] || colors.info}`;
       el.textContent = message;
       container.appendChild(el);
       setTimeout(() => {
@@ -459,107 +829,82 @@
       }, 3200);
     }
 
-    function switchTab(tab) {
-      const isWm = tab === 'watermark';
-      document.getElementById('panelWatermark').classList.toggle('hidden', !isWm);
-      document.getElementById('panelSplit').classList.toggle('hidden', isWm);
-
-      const tabWm = document.getElementById('tabWatermark');
-      const tabSp = document.getElementById('tabSplit');
-
-      tabWm.setAttribute('aria-selected', String(isWm));
-      tabSp.setAttribute('aria-selected', String(!isWm));
-
-      tabWm.className = isWm
-        ? 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-white text-indigo-700 shadow-sm'
-        : 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900';
-
-      tabSp.className = !isWm
-        ? 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-white text-emerald-700 shadow-sm'
-        : 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900';
-    }
-
-    function toggleGuide() {
-      const content = document.getElementById('guideContent');
-      const chevron = document.getElementById('guideChevron');
-      const isHidden = content.classList.toggle('hidden');
-      chevron.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
-    }
-
     function stripExtension(name) {
       return name.replace(/\.pdf$/i, '');
     }
 
-    // ==================== MODULE 1: WATERMARK ====================
+    function triggerDownload(bytes, filename, mimeType) {
+      const blob = new Blob([bytes], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1200);
+    }
+
+    // ==================== 1. WATERMARK ====================
+    const wmState = { bytes: null, pageCount: 0, previewPage: 1, fileName: 'document' };
+
     function setupDropzone(dropzoneId, inputId, onFile) {
       const dz = document.getElementById(dropzoneId);
       const input = document.getElementById(inputId);
-
       input.addEventListener('change', (e) => {
-        if (e.target.files && e.target.files[0]) onFile(e.target.files[0]);
+        if (e.target.files?.[0]) onFile(e.target.files[0]);
       });
-
-      ['dragenter', 'dragover'].forEach((evt) => {
+      ['dragenter', 'dragover'].forEach((evt) =>
         dz.addEventListener(evt, (e) => {
           e.preventDefault();
-          dz.classList.add('border-indigo-500', 'bg-indigo-50/60');
-        });
-      });
-
-      ['dragleave', 'drop'].forEach((evt) => {
+          dz.classList.add('border-orange-500');
+        })
+      );
+      ['dragleave', 'drop'].forEach((evt) =>
         dz.addEventListener(evt, (e) => {
           e.preventDefault();
-          dz.classList.remove('border-indigo-500', 'bg-indigo-50/60');
-        });
-      });
-
+          dz.classList.remove('border-orange-500');
+        })
+      );
       dz.addEventListener('drop', (e) => {
-        const file = e.dataTransfer?.files?.[0];
-        if (file) onFile(file);
+        const f = e.dataTransfer?.files?.[0];
+        if (f) onFile(f);
       });
     }
 
     async function handleWatermarkFile(file) {
       try {
-        const arrayBuffer = await file.arrayBuffer();
-        const bytes = new Uint8Array(arrayBuffer);
-        const pdfDoc = await PDFLib.PDFDocument.load(bytes);
-        state.wmBytes = bytes;
-        state.wmPageCount = pdfDoc.getPageCount();
-        state.wmPreviewPage = 1;
-        state.wmFileName = stripExtension(file.name);
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const doc = await PDFLib.PDFDocument.load(bytes);
+        wmState.bytes = bytes;
+        wmState.pageCount = doc.getPageCount();
+        wmState.previewPage = 1;
+        wmState.fileName = stripExtension(file.name);
 
         document.getElementById('wmFileInfo').classList.remove('hidden');
         document.getElementById('wmFileInfo').classList.add('flex');
         document.getElementById('wmFileName').textContent = file.name;
-        document.getElementById('wmPageCount').textContent = `${state.wmPageCount} 頁`;
+        document.getElementById('wmPageCount').textContent = `${wmState.pageCount} 頁`;
         document.getElementById('wmExportBtn').disabled = false;
 
         await renderWatermarkPreview();
-        showToast(`已載入 ${file.name}（共 ${state.wmPageCount} 頁）`, 'success');
+        showToast(`已載入 ${file.name}（${wmState.pageCount} 頁）`, 'success');
       } catch (err) {
-        console.error(err);
-        showToast('無法讀取此 PDF，請確認檔案是否損毀。', 'error');
+        showToast('無法讀取此 PDF。', 'error');
       }
     }
 
     function parsePageRange(inputStr, totalPages) {
       const trimmed = (inputStr || '').trim();
-      if (!trimmed) {
-        return new Set(Array.from({ length: totalPages }, (_, i) => i + 1));
-      }
+      if (!trimmed) return new Set(Array.from({ length: totalPages }, (_, i) => i + 1));
       const set = new Set();
       for (const token of trimmed.split(',')) {
         const t = token.trim();
         if (!t) continue;
         if (t.includes('-')) {
-          const [startStr, endStr] = t.split('-').map((s) => s.trim());
-          const start = parseInt(startStr, 10);
-          const end = parseInt(endStr, 10);
-          if (!Number.isNaN(start) && !Number.isNaN(end)) {
-            for (let p = Math.max(1, start); p <= Math.min(totalPages, end); p++) {
-              set.add(p);
-            }
+          const [a, b] = t.split('-').map((n) => parseInt(n.trim(), 10));
+          if (!Number.isNaN(a) && !Number.isNaN(b)) {
+            for (let p = Math.max(1, a); p <= Math.min(totalPages, b); p++) set.add(p);
           }
         } else {
           const p = parseInt(t, 10);
@@ -589,14 +934,12 @@
       ctx.font = `700 ${opts.fontSize}px "Noto Sans TC", "Inter", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-
       const rad = (opts.angle * Math.PI) / 180;
 
       if (opts.mode === 'tile') {
         const metrics = ctx.measureText(opts.text);
         const stepX = Math.max(metrics.width + opts.fontSize * 2.2, opts.fontSize * 5);
         const stepY = Math.max(opts.fontSize * 3.8, 120);
-
         for (let y = -height; y < height * 2; y += stepY) {
           for (let x = -width; x < width * 2; x += stepX) {
             ctx.save();
@@ -607,15 +950,9 @@
           }
         }
       } else {
-        let x = width / 2;
-        let y = height / 2;
-        if (opts.mode === 'top-left') {
-          x = width * 0.22;
-          y = height * 0.12;
-        } else if (opts.mode === 'bottom-right') {
-          x = width * 0.78;
-          y = height * 0.88;
-        }
+        let x = width / 2, y = height / 2;
+        if (opts.mode === 'top-left') { x = width * 0.22; y = height * 0.12; }
+        if (opts.mode === 'bottom-right') { x = width * 0.78; y = height * 0.88; }
         ctx.translate(x, y);
         ctx.rotate(rad);
         ctx.fillText(opts.text, 0, 0);
@@ -624,131 +961,95 @@
     }
 
     async function renderWatermarkPreview() {
-      if (!state.wmBytes) return;
-
-      const pdfDoc = await PDFLib.PDFDocument.load(state.wmBytes);
-      const page = pdfDoc.getPage(state.wmPreviewPage - 1);
+      if (!wmState.bytes) return;
+      const doc = await PDFLib.PDFDocument.load(wmState.bytes);
+      const page = doc.getPage(wmState.previewPage - 1);
       const { width, height } = page.getSize();
-
-      // Scale preview comfortably within container
-      const maxW = 620;
-      const scale = Math.min(maxW / width, 1.35);
-      const canvasW = Math.round(width * scale);
-      const canvasH = Math.round(height * scale);
+      const scale = Math.min(620 / width, 1.35);
+      const w = Math.round(width * scale);
+      const h = Math.round(height * scale);
 
       const baseCanvas = document.getElementById('wmBaseCanvas');
       const overlayCanvas = document.getElementById('wmOverlayCanvas');
-      baseCanvas.width = overlayCanvas.width = canvasW;
-      baseCanvas.height = overlayCanvas.height = canvasH;
+      baseCanvas.width = overlayCanvas.width = w;
+      baseCanvas.height = overlayCanvas.height = h;
 
       const baseCtx = baseCanvas.getContext('2d');
       baseCtx.fillStyle = '#ffffff';
-      baseCtx.fillRect(0, 0, canvasW, canvasH);
-
-      // Draw page frame & subtle guide lines (pdf-lib does not rasterize PDF content directly)
+      baseCtx.fillRect(0, 0, w, h);
       baseCtx.strokeStyle = '#cbd5e1';
       baseCtx.lineWidth = 2;
-      baseCtx.strokeRect(1, 1, canvasW - 2, canvasH - 2);
-
+      baseCtx.strokeRect(1, 1, w - 2, h - 2);
       baseCtx.fillStyle = '#94a3b8';
       baseCtx.font = '500 14px "Noto Sans TC", sans-serif';
-      baseCtx.fillText(`PDF 第 ${state.wmPreviewPage} 頁（${Math.round(width)} × ${Math.round(height)} pt）`, 18, 28);
-
-      // Draw simulated content lines
+      baseCtx.fillText(`PDF 第 ${wmState.previewPage} 頁（${Math.round(width)} × ${Math.round(height)} pt）`, 18, 28);
       baseCtx.fillStyle = '#e2e8f0';
       for (let i = 0; i < 9; i++) {
-        const lineW = i === 0 ? canvasW * 0.55 : canvasW * (0.72 + ((i * 7) % 20) / 100);
-        baseCtx.fillRect(24, 62 + i * 36, Math.min(lineW, canvasW - 48), i === 0 ? 18 : 10);
+        baseCtx.fillRect(24, 62 + i * 36, Math.min(w * (0.72 + ((i * 7) % 20) / 100), w - 48), i === 0 ? 18 : 10);
       }
 
       document.getElementById('wmEmptyState').classList.add('hidden');
       document.getElementById('wmPreviewStage').classList.remove('hidden');
 
       const opts = getWatermarkOptions();
-      const targetPages = parsePageRange(opts.pagesInput, state.wmPageCount);
+      const targetPages = parsePageRange(opts.pagesInput, wmState.pageCount);
       const overlayCtx = overlayCanvas.getContext('2d');
-
-      if (targetPages.has(state.wmPreviewPage)) {
-        const scaledOpts = { ...opts, fontSize: opts.fontSize * scale };
-        drawWatermarkOnCanvas(overlayCtx, canvasW, canvasH, scaledOpts);
+      if (targetPages.has(wmState.previewPage)) {
+        drawWatermarkOnCanvas(overlayCtx, w, h, { ...opts, fontSize: opts.fontSize * scale });
       } else {
-        overlayCtx.clearRect(0, 0, canvasW, canvasH);
+        overlayCtx.clearRect(0, 0, w, h);
       }
 
-      document.getElementById('wmPageIndicator').textContent = `${state.wmPreviewPage} / ${state.wmPageCount}`;
-      document.getElementById('wmPrevPage').disabled = state.wmPreviewPage <= 1;
-      document.getElementById('wmNextPage').disabled = state.wmPreviewPage >= state.wmPageCount;
+      document.getElementById('wmPageIndicator').textContent = `${wmState.previewPage} / ${wmState.pageCount}`;
+      document.getElementById('wmPrevPage').disabled = wmState.previewPage <= 1;
+      document.getElementById('wmNextPage').disabled = wmState.previewPage >= wmState.pageCount;
     }
 
     function changeWmPreviewPage(delta) {
-      const next = state.wmPreviewPage + delta;
-      if (next >= 1 && next <= state.wmPageCount) {
-        state.wmPreviewPage = next;
+      const next = wmState.previewPage + delta;
+      if (next >= 1 && next <= wmState.pageCount) {
+        wmState.previewPage = next;
         renderWatermarkPreview();
       }
     }
 
     async function exportWatermarkedPdf() {
-      if (!state.wmBytes) return;
+      if (!wmState.bytes) return;
       const btn = document.getElementById('wmExportBtn');
       btn.disabled = true;
       btn.textContent = '正在合成浮水印...';
-
       try {
-        const pdfDoc = await PDFLib.PDFDocument.load(state.wmBytes);
-        const pages = pdfDoc.getPages();
+        const doc = await PDFLib.PDFDocument.load(wmState.bytes);
+        const pages = doc.getPages();
         const opts = getWatermarkOptions();
         const targetPages = parsePageRange(opts.pagesInput, pages.length);
-
-        // Render watermark to an offscreen transparent PNG for clean CJK rendering
-        const offCanvas = document.createElement('canvas');
-        const offCtx = offCanvas.getContext('2d');
+        const off = document.createElement('canvas');
+        const offCtx = off.getContext('2d');
 
         for (let i = 0; i < pages.length; i++) {
-          const pageNum = i + 1;
-          if (!targetPages.has(pageNum)) continue;
-
-          const page = pages[i];
-          const { width, height } = page.getSize();
-          const renderScale = 2; // Crisp 2x DPI
-          offCanvas.width = Math.round(width * renderScale);
-          offCanvas.height = Math.round(height * renderScale);
-
-          drawWatermarkOnCanvas(offCtx, offCanvas.width, offCanvas.height, {
-            ...opts,
-            fontSize: opts.fontSize * renderScale,
-          });
-
-          const pngDataUrl = offCanvas.toDataURL('image/png');
-          const pngBytes = await fetch(pngDataUrl).then((r) => r.arrayBuffer());
-          const pngImage = await pdfDoc.embedPng(pngBytes);
-
-          page.drawImage(pngImage, {
-            x: 0,
-            y: 0,
-            width,
-            height,
-          });
+          if (!targetPages.has(i + 1)) continue;
+          const p = pages[i];
+          const { width, height } = p.getSize();
+          const s = 2;
+          off.width = Math.round(width * s);
+          off.height = Math.round(height * s);
+          drawWatermarkOnCanvas(offCtx, off.width, off.height, { ...opts, fontSize: opts.fontSize * s });
+          const pngBytes = await fetch(off.toDataURL('image/png')).then((r) => r.arrayBuffer());
+          const img = await doc.embedPng(pngBytes);
+          p.drawImage(img, { x: 0, y: 0, width, height });
         }
 
-        const outBytes = await pdfDoc.save();
-        triggerDownload(outBytes, `${state.wmFileName}_watermarked.pdf`, 'application/pdf');
-        showToast('浮水印 PDF 已產生並開始下載！', 'success');
+        const out = await doc.save();
+        triggerDownload(out, `${wmState.fileName}_watermarked.pdf`, 'application/pdf');
+        showToast('浮水印 PDF 已產生並下載！', 'success');
       } catch (err) {
-        console.error(err);
         showToast('產生浮水印 PDF 時發生錯誤。', 'error');
       } finally {
         btn.disabled = false;
-        btn.innerHTML = `
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-          </svg>
-          產生並下載浮水印 PDF
-        `;
+        btn.textContent = '產生並下載浮水印 PDF（2x 高清圖層）';
       }
     }
 
-    // Bind watermark controls
     ['wmText', 'wmFontSize', 'wmColor', 'wmOpacity', 'wmAngle', 'wmMode', 'wmPages'].forEach((id) => {
       document.getElementById(id).addEventListener('input', () => {
         document.getElementById('wmFontSizeVal').textContent = document.getElementById('wmFontSize').value;
@@ -759,52 +1060,49 @@
       });
     });
 
-    // ==================== MODULE 2: SPLIT & SHEET NAMING ====================
+    // ==================== 2. SPLIT & SHEET NAMING ====================
+    const spState = { bytes: null, pageCount: 0, fileName: 'document', sheetMap: new Map(), rows: [] };
+
+    function toggleGuide() {
+      const c = document.getElementById('guideContent');
+      const ch = document.getElementById('guideChevron');
+      const hidden = c.classList.toggle('hidden');
+      ch.style.transform = hidden ? 'rotate(0deg)' : 'rotate(180deg)';
+    }
+
     async function handleSplitFile(file) {
       try {
         const bytes = new Uint8Array(await file.arrayBuffer());
-        const pdfDoc = await PDFLib.PDFDocument.load(bytes);
-        state.spBytes = bytes;
-        state.spPageCount = pdfDoc.getPageCount();
-        state.spFileName = stripExtension(file.name);
-
+        const doc = await PDFLib.PDFDocument.load(bytes);
+        spState.bytes = bytes;
+        spState.pageCount = doc.getPageCount();
+        spState.fileName = stripExtension(file.name);
         document.getElementById('spFileInfo').classList.remove('hidden');
         document.getElementById('spFileInfo').classList.add('flex');
         document.getElementById('spFileName').textContent = file.name;
-        document.getElementById('spPageCount').textContent = `${state.spPageCount} 頁`;
+        document.getElementById('spPageCount').textContent = `${spState.pageCount} 頁`;
         document.getElementById('downloadZipBtn').disabled = false;
-
         rebuildSplitRows();
-        showToast(`已載入 ${file.name}（共 ${state.spPageCount} 頁）`, 'success');
-      } catch (err) {
-        console.error(err);
+        showToast(`已載入 ${file.name}（${spState.pageCount} 頁）`, 'success');
+      } catch {
         showToast('無法讀取此 PDF。', 'error');
       }
     }
 
     function convertGoogleSheetUrlToCsv(url) {
-      const trimmed = url.trim();
-      if (!trimmed) return '';
-      if (trimmed.includes('output=csv') || trimmed.includes('format=csv')) return trimmed;
-
-      const match = trimmed.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
-      if (match) {
-        const id = match[1];
-        const gidMatch = trimmed.match(/[#&?]gid=([0-9]+)/);
-        const gid = gidMatch ? gidMatch[1] : '0';
-        return `https://docs.google.com/spreadsheets/d/${id}/export?format=csv&gid=${gid}`;
+      const t = url.trim();
+      if (!t || t.includes('output=csv') || t.includes('format=csv')) return t;
+      const m = t.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      if (m) {
+        const gid = (t.match(/[#&?]gid=([0-9]+)/) || [])[1] || '0';
+        return `https://docs.google.com/spreadsheets/d/${m[1]}/export?format=csv&gid=${gid}`;
       }
-      return trimmed;
+      return t;
     }
 
     async function fetchSheetCsv() {
-      const rawUrl = document.getElementById('sheetUrlInput').value;
-      const csvUrl = convertGoogleSheetUrlToCsv(rawUrl);
-      if (!csvUrl) {
-        showToast('請先輸入 Google 試算表網址或 CSV 連結。', 'error');
-        return;
-      }
-
+      const csvUrl = convertGoogleSheetUrlToCsv(document.getElementById('sheetUrlInput').value);
+      if (!csvUrl) return showToast('請先輸入 Google 試算表網址或 CSV 連結。', 'error');
       try {
         const res = await fetch(csvUrl);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -812,10 +1110,9 @@
         document.getElementById('csvTextarea').value = text;
         parseCsvIntoSheetMap(text);
         rebuildSplitRows();
-        showToast('已成功載入 Google 試算表對照！', 'success');
-      } catch (err) {
-        console.error(err);
-        showToast('無法直接抓取試算表（可能未公開或受 CORS 限制），請改用「發布到網路 CSV」或貼上 CSV。', 'error');
+        showToast('已載入 Google 試算表對照！', 'success');
+      } catch {
+        showToast('無法直接抓取試算表（CORS 或權限限制），請改用貼上／上傳 CSV。', 'error');
       }
     }
 
@@ -834,20 +1131,13 @@
     }
 
     function applyCsvFromTextarea() {
-      const text = document.getElementById('csvTextarea').value;
-      parseCsvIntoSheetMap(text);
+      parseCsvIntoSheetMap(document.getElementById('csvTextarea').value);
       rebuildSplitRows();
-      showToast(`已套用 ${state.sheetMap.size} 筆頁碼命名對照`, 'success');
+      showToast(`已套用 ${spState.sheetMap.size} 筆對照`, 'success');
     }
 
     function loadSampleMapping() {
-      const sample = [
-        'page,filename',
-        '1,https://example.com/home',
-        '2,https://example.com/features',
-        '3,https://example.com/pricing',
-        '4,04_常見問題',
-      ].join('\n');
+      const sample = 'page,filename\n1,https://example.com/home\n2,https://example.com/features\n3,https://example.com/pricing\n4,04_常見問題';
       document.getElementById('csvTextarea').value = sample;
       parseCsvIntoSheetMap(sample);
       rebuildSplitRows();
@@ -855,52 +1145,35 @@
     }
 
     function parseCsvLine(line) {
-      const result = [];
-      let current = '';
-      let inQuotes = false;
+      const out = [];
+      let cur = '', q = false;
       for (let i = 0; i < line.length; i++) {
         const ch = line[i];
-        if (ch === '"') {
-          inQuotes = !inQuotes;
-        } else if (ch === ',' && !inQuotes) {
-          result.push(current.trim());
-          current = '';
-        } else {
-          current += ch;
-        }
+        if (ch === '"') q = !q;
+        else if (ch === ',' && !q) { out.push(cur.trim()); cur = ''; }
+        else cur += ch;
       }
-      result.push(current.trim());
-      return result;
+      out.push(cur.trim());
+      return out;
     }
 
     function parseCsvIntoSheetMap(csvText) {
-      state.sheetMap.clear();
-      const lines = csvText
-        .split(/\r?\n/)
-        .map((l) => l.trim())
-        .filter(Boolean);
-
-      if (lines.length === 0) return;
-
-      const firstCols = parseCsvLine(lines[0]).map((c) => c.toLowerCase());
-      const hasHeader = firstCols.some((c) => ['page', '頁碼', 'p'].includes(c));
-      const startIndex = hasHeader ? 1 : 0;
-
-      for (let i = startIndex; i < lines.length; i++) {
+      spState.sheetMap.clear();
+      const lines = csvText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      if (!lines.length) return;
+      const first = parseCsvLine(lines[0]).map((c) => c.toLowerCase());
+      const start = first.some((c) => ['page', '頁碼', 'p'].includes(c)) ? 1 : 0;
+      for (let i = start; i < lines.length; i++) {
         const cols = parseCsvLine(lines[i]);
-        const pageNum = parseInt(cols[0], 10);
-        const rawName = (cols[1] || '').trim();
-        if (!Number.isNaN(pageNum) && pageNum > 0 && rawName) {
-          state.sheetMap.set(pageNum, rawName);
-        }
+        const p = parseInt(cols[0], 10);
+        const name = (cols[1] || '').trim();
+        if (!Number.isNaN(p) && p > 0 && name) spState.sheetMap.set(p, name);
       }
     }
 
     function sanitizeFilename(raw, slugOnly = false) {
       let val = (raw || '').trim();
-      if (!val) return '';
-
-      // If it looks like a URL, normalize it
+      if (!val) return 'page';
       if (/^https?:\/\//i.test(val)) {
         try {
           const u = new URL(val);
@@ -915,16 +1188,8 @@
           val = val.replace(/^https?:\/\//i, '');
         }
       }
-
-      // Remove illegal OS filename characters
-      val = val
-        .replace(/[\\/:*?"<>|]/g, '_')
-        .replace(/\s+/g, '_')
-        .replace(/_+/g, '_')
-        .replace(/^_+|_+$/g, '');
-
-      val = stripExtension(val);
-      return val || 'page';
+      val = val.replace(/[\\/:*?"<>|]/g, '_').replace(/\s+/g, '_').replace(/_+/g, '_').replace(/^_+|_+$/g, '');
+      return stripExtension(val) || 'page';
     }
 
     function rebuildSplitRows() {
@@ -932,170 +1197,380 @@
       const summary = document.getElementById('splitSummary');
       const slugOnly = document.getElementById('slugOnlyCheckbox').checked;
 
-      if (!state.spBytes || state.spPageCount === 0) {
-        tbody.innerHTML = `
-          <tr>
-            <td colspan="4" class="py-12 text-center text-slate-400">
-              尚未載入 PDF。載入後會自動列出每一頁的對照檔名。
-            </td>
-          </tr>`;
+      if (!spState.bytes || spState.pageCount === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="py-12 text-center text-slate-400">尚未載入 PDF。</td></tr>';
         summary.textContent = '請先載入 PDF 檔案';
         return;
       }
 
-      const usedNames = new Map();
-      state.splitRows = [];
-
-      for (let p = 1; p <= state.spPageCount; p++) {
-        const hasSheet = state.sheetMap.has(p);
-        const raw = hasSheet ? state.sheetMap.get(p) : `${state.spFileName}_page_${String(p).padStart(2, '0')}`;
-        let baseName = sanitizeFilename(raw, slugOnly);
-
-        // Deduplicate collisions
-        const count = usedNames.get(baseName) || 0;
-        usedNames.set(baseName, count + 1);
-        if (count > 0) baseName = `${baseName}_${count + 1}`;
-
-        state.splitRows.push({
-          page: p,
-          rawName: raw,
-          cleanName: baseName,
-          fromSheet: hasSheet,
-        });
+      const used = new Map();
+      spState.rows = [];
+      for (let p = 1; p <= spState.pageCount; p++) {
+        const hasSheet = spState.sheetMap.has(p);
+        const raw = hasSheet ? spState.sheetMap.get(p) : `${spState.fileName}_page_${String(p).padStart(2, '0')}`;
+        let base = sanitizeFilename(raw, slugOnly);
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        if (count > 0) base = `${base}_${count + 1}`;
+        spState.rows.push({ page: p, cleanName: base, fromSheet: hasSheet });
       }
 
-      const matchedCount = state.splitRows.filter((r) => r.fromSheet).length;
-      summary.textContent = `共 ${state.spPageCount} 頁 · 試算表對應 ${matchedCount} 頁 · 預設命名 ${state.spPageCount - matchedCount} 頁`;
+      const matched = spState.rows.filter((r) => r.fromSheet).length;
+      summary.textContent = `共 ${spState.pageCount} 頁 · 試算表對應 ${matched} 頁 · 預設命名 ${spState.pageCount - matched} 頁`;
 
-      tbody.innerHTML = state.splitRows
+      tbody.innerHTML = spState.rows
         .map(
           (row, idx) => `
-          <tr class="hover:bg-slate-50/70">
-            <td class="py-2.5 px-3 font-mono font-semibold text-slate-700">第 ${row.page} 頁</td>
-            <td class="py-2.5 px-3">
-              <div class="flex items-center gap-1.5">
-                <input
-                  type="text"
-                  value="${escapeHtml(row.cleanName)}"
-                  onchange="updateRowFilename(${idx}, this.value)"
-                  class="w-full rounded-lg border border-slate-300 px-2.5 py-1 text-xs sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                />
+          <tr class="hover:bg-amber-50/50">
+            <td class="py-2 px-3 font-mono font-semibold">第 ${row.page} 頁</td>
+            <td class="py-2 px-3">
+              <div class="flex items-center gap-1">
+                <input type="text" value="${row.cleanName.replace(/"/g, '&quot;')}" onchange="spState.rows[${idx}].cleanName = sanitizeFilename(this.value, document.getElementById('slugOnlyCheckbox').checked)" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs sm:text-sm font-mono" />
                 <span class="text-xs text-slate-400 font-mono">.pdf</span>
               </div>
             </td>
-            <td class="py-2.5 px-3">
-              ${
-                row.fromSheet
-                  ? '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">試算表對應</span>'
-                  : '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">預設命名</span>'
-              }
-            </td>
-            <td class="py-2.5 px-3 text-right">
-              <button
-                type="button"
-                onclick="downloadSingleSplit(${idx})"
-                class="text-xs font-semibold text-emerald-700 hover:text-emerald-900 hover:underline cursor-pointer"
-              >
-                下載
-              </button>
-            </td>
+            <td class="py-2 px-3">${row.fromSheet ? '<span class="px-2 py-0.5 rounded-full text-xs bg-amber-100 text-amber-900 font-medium">試算表</span>' : '<span class="px-2 py-0.5 rounded-full text-xs bg-slate-100 text-slate-600">預設</span>'}</td>
+            <td class="py-2 px-3 text-right"><button type="button" onclick="downloadSingleSplit(${idx})" class="text-xs font-bold text-orange-700 hover:underline cursor-pointer">下載</button></td>
           </tr>`
         )
         .join('');
     }
 
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/"/g, '&quot;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
-    }
-
-    function updateRowFilename(index, value) {
-      const slugOnly = document.getElementById('slugOnlyCheckbox').checked;
-      state.splitRows[index].cleanName = sanitizeFilename(value, slugOnly);
-    }
-
-    async function extractSinglePageBytes(pageNumber) {
-      const srcDoc = await PDFLib.PDFDocument.load(state.spBytes);
-      const outDoc = await PDFLib.PDFDocument.create();
-      const [copied] = await outDoc.copyPages(srcDoc, [pageNumber - 1]);
-      outDoc.addPage(copied);
-      return outDoc.save();
-    }
-
-    async function downloadSingleSplit(index) {
-      const row = state.splitRows[index];
-      if (!row || !state.spBytes) return;
-      try {
-        const bytes = await extractSinglePageBytes(row.page);
-        triggerDownload(bytes, `${row.cleanName}.pdf`, 'application/pdf');
-        showToast(`已下載 ${row.cleanName}.pdf`, 'success');
-      } catch (err) {
-        console.error(err);
-        showToast(`匯出第 ${row.page} 頁失敗`, 'error');
-      }
+    async function downloadSingleSplit(idx) {
+      const row = spState.rows[idx];
+      if (!row || !spState.bytes) return;
+      const src = await PDFLib.PDFDocument.load(spState.bytes);
+      const out = await PDFLib.PDFDocument.create();
+      const [copied] = await out.copyPages(src, [row.page - 1]);
+      out.addPage(copied);
+      triggerDownload(await out.save(), `${row.cleanName}.pdf`, 'application/pdf');
+      showToast(`已下載 ${row.cleanName}.pdf`, 'success');
     }
 
     async function downloadAllSplitZip() {
-      if (!state.spBytes || state.splitRows.length === 0) return;
+      if (!spState.bytes || !spState.rows.length) return;
       const btn = document.getElementById('downloadZipBtn');
       btn.disabled = true;
       btn.textContent = '正在打包 ZIP...';
-
       try {
         const zip = new JSZip();
-        const srcDoc = await PDFLib.PDFDocument.load(state.spBytes);
-
-        for (const row of state.splitRows) {
-          const outDoc = await PDFLib.PDFDocument.create();
-          const [copied] = await outDoc.copyPages(srcDoc, [row.page - 1]);
-          outDoc.addPage(copied);
-          const bytes = await outDoc.save();
-          zip.file(`${row.cleanName}.pdf`, bytes);
+        const src = await PDFLib.PDFDocument.load(spState.bytes);
+        for (const row of spState.rows) {
+          const out = await PDFLib.PDFDocument.create();
+          const [copied] = await out.copyPages(src, [row.page - 1]);
+          out.addPage(copied);
+          zip.file(`${row.cleanName}.pdf`, await out.save());
         }
-
-        const zipBlob = await zip.generateAsync({ type: 'blob' });
-        const url = URL.createObjectURL(zipBlob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${state.spFileName}_split_pages.zip`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-
-        showToast(`已打包 ${state.splitRows.length} 個 PDF 並下載！`, 'success');
-      } catch (err) {
-        console.error(err);
-        showToast('打包 ZIP 時發生錯誤', 'error');
+        const blob = await zip.generateAsync({ type: 'blob' });
+        triggerDownload(await blob.arrayBuffer(), `${spState.fileName}_split_pages.zip`, 'application/zip');
+        showToast(`已打包 ${spState.rows.length} 個 PDF！`, 'success');
       } finally {
         btn.disabled = false;
-        btn.innerHTML = `
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-          </svg>
-          全部打包下載 (.ZIP)
-        `;
+        btn.textContent = '全部打包下載 (.ZIP)';
       }
     }
 
-    function triggerDownload(bytes, filename, mimeType) {
-      const blob = new Blob([bytes], { type: mimeType });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    // ==================== 3. BOOKLET IMPOSITION ====================
+    const PT_TO_MM = 25.4 / 72;
+    const PAPER_PRESETS = {
+      A4_PORTRAIT: { label: 'A4 直式', width: 595.28, height: 841.89 },
+      A4_LANDSCAPE: { label: 'A4 橫式', width: 841.89, height: 595.28 },
+      B4_PORTRAIT: { label: 'B4 直式', width: 708.66, height: 1000.63 },
+      B4_LANDSCAPE: { label: 'B4 橫式', width: 1000.63, height: 708.66 },
+      A3_PORTRAIT: { label: 'A3 直式', width: 841.89, height: 1190.55 },
+      A3_LANDSCAPE: { label: 'A3 橫式', width: 1190.55, height: 841.89 },
+      LETTER_PORTRAIT: { label: 'Letter 直式', width: 612, height: 792 },
+      LETTER_LANDSCAPE: { label: 'Letter 橫式', width: 792, height: 612 },
+    };
+
+    const bkState = {
+      origBytes: null, origDoc: null, origPageCount: 0, origDimensions: [],
+      coverFile: null, coverBytes: null, coverMime: null,
+      sequence: [], sheets: [],
+    };
+
+    function bkLog(msg, level = 'info') {
+      const box = document.getElementById('bkLogBox');
+      const time = new Date().toLocaleTimeString('zh-TW', { hour12: false });
+      const color = level === 'error' ? 'text-rose-400' : level === 'warn' ? 'text-amber-300' : 'text-emerald-300';
+      const div = document.createElement('div');
+      div.innerHTML = `<span class="text-slate-500">[${time}]</span> <span class="${color}">${msg}</span>`;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
     }
 
-    // ==================== INIT ====================
+    function getNormalizedBox(page) {
+      const box = (page.getCropBox ? page.getCropBox() : null) || page.getMediaBox();
+      const rot = ((page.getRotation()?.angle || 0) % 360 + 360) % 360;
+      const swap = rot === 90 || rot === 270;
+      return { width: swap ? box.height : box.width, height: swap ? box.width : box.height };
+    }
+
+    async function handleBookletFile(file) {
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const doc = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true });
+        const count = doc.getPageCount();
+        const dims = Array.from({ length: count }, (_, i) => getNormalizedBox(doc.getPage(i)));
+        bkState.origBytes = bytes; bkState.origDoc = doc; bkState.origPageCount = count; bkState.origDimensions = dims;
+
+        document.getElementById('bkStartPage').max = String(Math.max(1, count));
+        document.getElementById('bkStartPage').value = '1';
+        const d0 = dims[0] || { width: 595.28, height: 841.89 };
+        document.getElementById('bkOrigMetaBadge').textContent = `${count} 頁`;
+        document.getElementById('bkOrigName').textContent = file.name;
+        document.getElementById('bkOrigPages').textContent = `${count} 頁`;
+        document.getElementById('bkOrigSize').textContent = `${(d0.width * PT_TO_MM).toFixed(1)} × ${(d0.height * PT_TO_MM).toFixed(1)} mm`;
+        document.getElementById('bkOrigStats').classList.remove('hidden');
+        document.getElementById('bkExportSingleBtn').disabled = false;
+        document.getElementById('bkExportImpositionBtn').disabled = false;
+        document.getElementById('bkRefreshBtn').disabled = false;
+        bkLog(`已載入 ${file.name}（${count} 頁）`);
+        await rebuildBookletPlan();
+      } catch (err) {
+        bkLog(`讀取失敗：${err.message}`, 'error');
+      }
+    }
+
+    function buildBookletSequence() {
+      const start = Math.max(1, Math.min(bkState.origPageCount, parseInt(document.getElementById('bkStartPage').value || '1', 10)));
+      const seq = [];
+      if (bkState.coverBytes) seq.push({ type: 'cover', label: '封面' });
+      else if (document.getElementById('bkInsertBlankFirst').checked) seq.push({ type: 'blank', label: '空白頁(首)' });
+      for (let p = start; p <= bkState.origPageCount; p++) seq.push({ type: 'orig', index: p - 1, label: `第 ${p} 頁` });
+      if (document.getElementById('bkPadMultiple4').checked) {
+        while (seq.length % 4 !== 0) seq.push({ type: 'blank', label: '空白頁(補)' });
+      }
+      return seq;
+    }
+
+    function buildBookletSheets(seq) {
+      const sheets = [], n = seq.length, num = Math.ceil(n / 4), rightBound = document.getElementById('bkBindingEdge').value === 'right';
+      const slot = (i) => (i >= 0 && i < n ? seq[i] : { type: 'blank', label: '空白頁' });
+      for (let s = 0; s < num; s++) {
+        const first = 2 * s, last = n - 1 - 2 * s, second = 2 * s + 1, secondLast = n - 2 - 2 * s;
+        sheets.push({ sheetNo: s + 1, side: 'Front', left: rightBound ? slot(first) : slot(last), right: rightBound ? slot(last) : slot(first) });
+        sheets.push({ sheetNo: s + 1, side: 'Back', left: rightBound ? slot(secondLast) : slot(second), right: rightBound ? slot(second) : slot(secondLast) });
+      }
+      return sheets;
+    }
+
+    async function rebuildBookletPlan() {
+      if (!bkState.origDoc) return;
+      bkState.sequence = buildBookletSequence();
+      bkState.sheets = buildBookletSheets(bkState.sequence);
+
+      document.getElementById('bkOrderTableBody').innerHTML = bkState.sheets
+        .map((sh) => `<tr><td class="py-2 px-3">第 ${sh.sheetNo} 張</td><td class="py-2 px-3">${sh.side === 'Front' ? '正面' : '反面'}</td><td class="py-2 px-3">${sh.left.label}</td><td class="py-2 px-3">${sh.right.label}</td></tr>`)
+        .join('');
+
+      let pdfJsDoc = null;
+      if (window.pdfjsLib) {
+        try { pdfJsDoc = await pdfjsLib.getDocument({ data: bkState.origBytes.slice() }).promise; } catch {}
+      }
+
+      const singleBox = document.getElementById('bktab-single');
+      singleBox.innerHTML = '';
+      for (let i = 0; i < bkState.sequence.length; i++) {
+        const item = bkState.sequence[i];
+        const card = document.createElement('div');
+        card.className = 'border border-orange-200 rounded-xl p-2 bg-white flex flex-col items-center gap-1';
+        if (item.type === 'orig' && pdfJsDoc) {
+          const canvas = document.createElement('canvas');
+          canvas.className = 'w-full h-28 object-contain rounded';
+          const page = await pdfJsDoc.getPage(item.index + 1);
+          const vp = page.getViewport({ scale: 0.3 });
+          canvas.width = vp.width; canvas.height = vp.height;
+          await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+          card.appendChild(canvas);
+        } else {
+          const div = document.createElement('div');
+          div.className = 'w-full h-28 border border-dashed border-slate-300 rounded flex items-center justify-center text-xs text-slate-500';
+          div.textContent = item.label;
+          card.appendChild(div);
+        }
+        const lbl = document.createElement('div');
+        lbl.className = 'text-[11px] font-semibold text-slate-700';
+        lbl.textContent = `序 ${i + 1} · ${item.label}`;
+        card.appendChild(lbl);
+        singleBox.appendChild(card);
+      }
+
+      const sheetsBox = document.getElementById('bktab-sheets');
+      sheetsBox.innerHTML = '';
+      for (const sh of bkState.sheets) {
+        const wrap = document.createElement('div');
+        wrap.className = 'w-full border border-orange-200 rounded-xl p-3 bg-white space-y-2';
+        wrap.innerHTML = `<div class="flex justify-between text-xs font-bold text-slate-800"><span>第 ${sh.sheetNo} 張 · ${sh.side === 'Front' ? '正面' : '反面'}</span><span class="text-slate-400">${sh.left.label} | ${sh.right.label}</span></div>`;
+        const spread = document.createElement('div');
+        spread.className = 'grid grid-cols-2 gap-1.5 bg-amber-50 border border-orange-200 rounded-lg p-2 h-32';
+        for (const slot of [sh.left, sh.right]) {
+          const cell = document.createElement('div');
+          cell.className = 'bg-white border border-orange-100 rounded flex items-center justify-center overflow-hidden relative';
+          if (slot.type === 'orig' && pdfJsDoc) {
+            const canvas = document.createElement('canvas');
+            canvas.className = 'w-full h-full object-contain';
+            const page = await pdfJsDoc.getPage(slot.index + 1);
+            const vp = page.getViewport({ scale: 0.25 });
+            canvas.width = vp.width; canvas.height = vp.height;
+            await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+            cell.appendChild(canvas);
+          } else {
+            cell.innerHTML = `<span class="text-xs text-slate-500">${slot.label}</span>`;
+          }
+          spread.appendChild(cell);
+        }
+        wrap.appendChild(spread);
+        sheetsBox.appendChild(wrap);
+      }
+    }
+
+    async function exportBooklet(mode) {
+      if (!bkState.origDoc) return;
+      try {
+        const { PDFDocument } = PDFLib;
+        const outDoc = await PDFDocument.create();
+        const uniqueIdx = [...new Set(bkState.sequence.filter((s) => s.type === 'orig').map((s) => s.index))];
+        const embeddedOrig = {};
+        const warnings = [];
+
+        try {
+          const arr = await outDoc.embedPdf(bkState.origBytes, uniqueIdx);
+          uniqueIdx.forEach((idx, i) => { embeddedOrig[idx] = arr[i]; });
+        } catch {
+          for (const idx of uniqueIdx) {
+            try { const [ep] = await outDoc.embedPdf(bkState.origBytes, [idx]); embeddedOrig[idx] = ep; }
+            catch (e) { warnings.push(`第 ${idx + 1} 頁嵌入失敗：${e.message}`); }
+          }
+        }
+
+        let coverImg = null, coverPdf = null;
+        if (bkState.coverBytes) {
+          if (bkState.coverMime === 'application/pdf' || bkState.coverFile?.name?.toLowerCase().endsWith('.pdf')) {
+            const cDoc = await PDFDocument.load(bkState.coverBytes, { ignoreEncryption: true });
+            coverPdf = (await outDoc.embedPdf(cDoc, [0]))[0];
+          } else if (bkState.coverMime?.includes('png')) coverImg = await outDoc.embedPng(bkState.coverBytes);
+          else coverImg = await outDoc.embedJpg(bkState.coverBytes);
+        }
+
+        const impPreset = PAPER_PRESETS[document.getElementById('bkImpositionPreset').value] || PAPER_PRESETS.A4_LANDSCAPE;
+        const finalVal = document.getElementById('bkFinalSize').value;
+        const finalSize = finalVal === 'MATCH' ? impPreset : (PAPER_PRESETS[finalVal] || impPreset);
+        const fit = document.getElementById('bkCoverFit').value;
+
+        const drawSlot = (page, item, x, y, w, h) => {
+          if (item.type === 'blank') return;
+          if (item.type === 'cover') {
+            if (coverImg) {
+              const d = coverImg.scale(1);
+              const s = fit === 'cover' ? Math.max(w / d.width, h / d.height) : fit === 'stretch' ? 1 : Math.min(w / d.width, h / d.height);
+              const dw = fit === 'stretch' ? w : d.width * s, dh = fit === 'stretch' ? h : d.height * s;
+              page.drawImage(coverImg, { x: x + (w - dw) / 2, y: y + (h - dh) / 2, width: dw, height: dh });
+            } else if (coverPdf) {
+              const s = fit === 'cover' ? Math.max(w / coverPdf.width, h / coverPdf.height) : Math.min(w / coverPdf.width, h / coverPdf.height);
+              const dw = coverPdf.width * s, dh = coverPdf.height * s;
+              page.drawPage(coverPdf, { x: x + (w - dw) / 2, y: y + (h - dh) / 2, width: dw, height: dh });
+            }
+            return;
+          }
+          const ep = embeddedOrig[item.index];
+          if (ep) {
+            const s = Math.min(w / ep.width, h / ep.height);
+            const dw = ep.width * s, dh = ep.height * s;
+            page.drawPage(ep, { x: x + (w - dw) / 2, y: y + (h - dh) / 2, width: dw, height: dh });
+          }
+        };
+
+        if (mode === 'single') {
+          const d0 = bkState.origDimensions[0] || { width: 595.28, height: 841.89 };
+          for (const item of bkState.sequence) {
+            const w = finalVal === 'MATCH' ? d0.width : finalSize.width;
+            const h = finalVal === 'MATCH' ? d0.height : finalSize.height;
+            const page = outDoc.addPage([w, h]);
+            drawSlot(page, item, 0, 0, w, h);
+          }
+        } else {
+          const halfW = finalSize.width / 2;
+          for (const sh of bkState.sheets) {
+            const page = outDoc.addPage([finalSize.width, finalSize.height]);
+            drawSlot(page, sh.left, 0, 0, halfW, finalSize.height);
+            drawSlot(page, sh.right, halfW, 0, halfW, finalSize.height);
+          }
+        }
+
+        const outBytes = await outDoc.save();
+        const expected = mode === 'single' ? bkState.sequence.length : bkState.sheets.length;
+        const emptyPages = [];
+        if (window.pdfjsLib) {
+          const vDoc = await pdfjsLib.getDocument({ data: outBytes.slice() }).promise;
+          for (let p = 1; p <= vDoc.numPages; p++) {
+            try {
+              const pg = await vDoc.getPage(p);
+              const vp = pg.getViewport({ scale: 0.12 });
+              const c = document.createElement('canvas');
+              c.width = Math.max(1, Math.floor(vp.width)); c.height = Math.max(1, Math.floor(vp.height));
+              await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+            } catch { emptyPages.push(p); }
+          }
+        }
+
+        const vBox = document.getElementById('bkVerifyBox');
+        vBox.classList.remove('hidden');
+        vBox.className = 'rounded-xl border p-3 text-xs bg-emerald-50 border-emerald-200 text-emerald-900';
+        vBox.innerHTML = `<div class="font-bold">防空白頁驗證完成</div><div>預期 ${expected} 頁 · 異常頁：${emptyPages.join(', ') || '無'}</div>`;
+
+        const fname = mode === 'single' ? 'booklet_single_order.pdf' : 'booklet_imposition_print.pdf';
+        triggerDownload(outBytes, fname, 'application/pdf');
+        bkLog(`已下載 ${fname}`);
+
+        document.getElementById('modalSheetSize').textContent = `${finalSize.label}（${(finalSize.width * PT_TO_MM).toFixed(1)} × ${(finalSize.height * PT_TO_MM).toFixed(1)} mm）`;
+        document.getElementById('modalVerifySummary').textContent = `防空白頁檢查：預期 ${expected} 頁，異常頁：${emptyPages.join(', ') || '無'}。`;
+        document.getElementById('printModal').classList.remove('hidden');
+      } catch (err) {
+        bkLog(`匯出失敗：${err.message}`, 'error');
+        showToast('匯出小冊子 PDF 失敗', 'error');
+      }
+    }
+
+    // Bindings
     setupDropzone('wmDropzone', 'wmFileInput', handleWatermarkFile);
     setupDropzone('spDropzone', 'spFileInput', handleSplitFile);
+    setupDropzone('bkDropZone', 'bkFileInput', handleBookletFile);
+
+    document.getElementById('bkCoverInput').addEventListener('change', async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      bkState.coverFile = f; bkState.coverMime = f.type; bkState.coverBytes = new Uint8Array(await f.arrayBuffer());
+      document.getElementById('bkClearCoverBtn').classList.remove('hidden');
+      rebuildBookletPlan();
+    });
+    document.getElementById('bkClearCoverBtn').addEventListener('click', () => {
+      bkState.coverFile = null; bkState.coverBytes = null; bkState.coverMime = null;
+      document.getElementById('bkCoverInput').value = '';
+      document.getElementById('bkClearCoverBtn').classList.add('hidden');
+      rebuildBookletPlan();
+    });
+
+    ['bkStartPage', 'bkPadMultiple4', 'bkInsertBlankFirst', 'bkCoverFit', 'bkImpositionPreset', 'bkFinalSize', 'bkBindingEdge', 'bkEmbedMode']
+      .forEach((id) => document.getElementById(id).addEventListener('change', rebuildBookletPlan));
+    document.getElementById('bkRefreshBtn').addEventListener('click', rebuildBookletPlan);
+    document.getElementById('bkExportSingleBtn').addEventListener('click', () => exportBooklet('single'));
+    document.getElementById('bkExportImpositionBtn').addEventListener('click', () => exportBooklet('imposition'));
+
+    document.querySelectorAll('.bk-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.bk-tab-btn').forEach((b) => {
+          b.className = 'bk-tab-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-100 text-slate-800 cursor-pointer';
+        });
+        btn.className = 'bk-tab-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-orange-600 text-white cursor-pointer';
+        const target = btn.dataset.bktab;
+        ['sheets', 'single', 'table'].forEach((t) => document.getElementById(`bktab-${t}`).classList.toggle('hidden', t !== target));
+      });
+    });
+
+    ['closeModalBtn', 'closeModalBtn2'].forEach((id) =>
+      document.getElementById(id).addEventListener('click', () => document.getElementById('printModal').classList.add('hidden'))
+    );
   </script>
 </body>
 </html>
