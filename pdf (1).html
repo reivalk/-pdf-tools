@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF 工具箱 — 浮水印與試算表連動分割</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Inter & Noto Sans TC fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- pdf-lib & JSZip -->
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script src="https://unpkg.com/jszip@3.10.1/dist/jszip.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans TC"', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Subtle checkerboard background for transparent preview surfaces */
+    .checkerboard {
+      background-image:
+        linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+        linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+
+    /* Toast animation */
+    @keyframes slideUp {
+      from { transform: translateY(16px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .toast-enter {
+      animation: slideUp 0.22s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <div class="truncate">
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate">PDF 雙功能工作台</h1>
+          <p class="text-xs text-slate-500 hidden sm:block">純瀏覽器端處理 · 浮水印加工 &amp; Google 試算表連動分割命名</p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher -->
+      <nav class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0" role="tablist">
+        <button
+          id="tabWatermark"
+          role="tab"
+          aria-selected="true"
+          onclick="switchTab('watermark')"
+          class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-white text-indigo-700 shadow-sm"
+        >
+          1. PDF 加浮水印
+        </button>
+        <button
+          id="tabSplit"
+          role="tab"
+          aria-selected="false"
+          onclick="switchTab('split')"
+          class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900"
+        >
+          2. 分割＋試算表命名
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <!-- ==================== MODULE 1: WATERMARK ==================== -->
+    <section id="panelWatermark" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left Controls -->
+        <div class="lg:col-span-5 space-y-5">
+          <!-- File Dropzone -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <h2 class="text-sm font-semibold text-slate-900 mb-3 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
+              上傳 PDF 檔案
+            </h2>
+            <label
+              id="wmDropzone"
+              class="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-indigo-500 rounded-xl p-6 text-center cursor-pointer transition bg-slate-50/60 hover:bg-indigo-50/40"
+            >
+              <svg class="w-9 h-9 text-indigo-500 mb-2" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+              </svg>
+              <span class="text-sm font-medium text-slate-700">拖曳 PDF 至此，或點擊選擇檔案</span>
+              <span class="text-xs text-slate-400 mt-1">支援多頁 PDF，全程於本機瀏覽器運算</span>
+              <input id="wmFileInput" type="file" accept="application/pdf,.pdf" class="hidden" />
+            </label>
+            <div id="wmFileInfo" class="mt-3 hidden items-center justify-between text-xs bg-indigo-50 text-indigo-900 px-3 py-2 rounded-xl border border-indigo-100">
+              <span id="wmFileName" class="font-medium truncate"></span>
+              <span id="wmPageCount" class="shrink-0 ml-2 font-semibold"></span>
+            </div>
+          </div>
+
+          <!-- Watermark Settings -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <h2 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
+              浮水印設定
+            </h2>
+
+            <div>
+              <label for="wmText" class="block text-xs font-medium text-slate-600 mb-1">浮水印文字（支援繁體中文）</label>
+              <input
+                id="wmText"
+                type="text"
+                value="機密文件 · 僅供審閱"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="wmFontSize" class="block text-xs font-medium text-slate-600 mb-1">
+                  字體大小：<span id="wmFontSizeVal" class="font-semibold text-slate-800">36</span>px
+                </label>
+                <input id="wmFontSize" type="range" min="14" max="96" value="36" class="w-full accent-indigo-600" />
+              </div>
+              <div>
+                <label for="wmColor" class="block text-xs font-medium text-slate-600 mb-1">顏色</label>
+                <div class="flex items-center gap-2">
+                  <input id="wmColor" type="color" value="#64748b" class="h-9 w-12 rounded-lg border border-slate-300 cursor-pointer" />
+                  <span id="wmColorHex" class="text-xs font-mono text-slate-500">#64748b</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="wmOpacity" class="block text-xs font-medium text-slate-600 mb-1">
+                  透明度：<span id="wmOpacityVal" class="font-semibold text-slate-800">22</span>%
+                </label>
+                <input id="wmOpacity" type="range" min="5" max="80" value="22" class="w-full accent-indigo-600" />
+              </div>
+              <div>
+                <label for="wmAngle" class="block text-xs font-medium text-slate-600 mb-1">
+                  旋轉角度：<span id="wmAngleVal" class="font-semibold text-slate-800">-30</span>°
+                </label>
+                <input id="wmAngle" type="range" min="-90" max="90" value="-30" class="w-full accent-indigo-600" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="wmMode" class="block text-xs font-medium text-slate-600 mb-1">排列模式</label>
+                <select id="wmMode" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="tile">滿版網格（Tile）</option>
+                  <option value="center">置中單一</option>
+                  <option value="top-left">左上角</option>
+                  <option value="bottom-right">右下角</option>
+                </select>
+              </div>
+              <div>
+                <label for="wmPages" class="block text-xs font-medium text-slate-600 mb-1">套用頁碼</label>
+                <input
+                  id="wmPages"
+                  type="text"
+                  placeholder="全部，或如 1,3,5-7"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+            </div>
+
+            <div class="pt-2 flex flex-col sm:flex-row gap-2.5">
+              <button
+                id="wmExportBtn"
+                onclick="exportWatermarkedPdf()"
+                disabled
+                class="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-semibold text-sm py-2.5 px-4 shadow-sm transition cursor-pointer disabled:cursor-not-allowed"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                產生並下載浮水印 PDF
+              </button>
+            </div>
+            <p class="text-[11px] text-slate-500 leading-relaxed">
+              * 說明：為確保繁體中文與特殊符號在所有 PDF 閱讀器正確顯示不缺字，匯出時會將浮水印以高解析度透明圖層合成至頁面。
+            </p>
+          </div>
+        </div>
+
+        <!-- Right Live Preview -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 class="text-sm font-semibold text-slate-900">即時預覽</h2>
+            <div class="flex items-center gap-2">
+              <button
+                id="wmPrevPage"
+                onclick="changeWmPreviewPage(-1)"
+                disabled
+                class="px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-medium hover:bg-slate-50 disabled:opacity-40"
+              >
+                上一頁
+              </button>
+              <span id="wmPageIndicator" class="text-xs text-slate-600 font-medium min-w-[70px] text-center">0 / 0</span>
+              <button
+                id="wmNextPage"
+                onclick="changeWmPreviewPage(1)"
+                disabled
+                class="px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-medium hover:bg-slate-50 disabled:opacity-40"
+              >
+                下一頁
+              </button>
+            </div>
+          </div>
+
+          <div class="checkerboard rounded-xl border border-slate-200 min-h-[420px] flex items-center justify-center p-4 overflow-hidden relative">
+            <div id="wmEmptyState" class="text-center text-slate-500 space-y-1">
+              <p class="text-sm font-medium">尚未載入 PDF</p>
+              <p class="text-xs">上傳 PDF 後即可在此即時預覽浮水印效果</p>
+            </div>
+            <div id="wmPreviewStage" class="relative hidden max-w-full shadow-lg rounded-md overflow-hidden bg-white">
+              <canvas id="wmBaseCanvas" class="block max-w-full h-auto"></canvas>
+              <canvas id="wmOverlayCanvas" class="block max-w-full h-auto absolute inset-0 pointer-events-none"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MODULE 2: SPLIT & SHEET NAMING ==================== -->
+    <section id="panelSplit" class="hidden space-y-6">
+      <!-- Collapsible Google Sheets Guide -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <button
+          type="button"
+          onclick="toggleGuide()"
+          class="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-slate-50 transition"
+        >
+          <div class="flex items-center gap-2.5">
+            <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-emerald-100 text-emerald-700 text-xs font-bold">?</span>
+            <span class="text-sm font-semibold text-slate-900">Google 試算表設定步驟（第幾頁 → 檔名 / 網頁命名）</span>
+          </div>
+          <svg id="guideChevron" class="w-5 h-5 text-slate-400 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+        <div id="guideContent" class="px-5 pb-5 pt-1 border-t border-slate-100 text-xs sm:text-sm text-slate-600 space-y-3">
+          <ol class="list-decimal list-inside space-y-1.5">
+            <li>
+              <strong>建立欄位：</strong>在 Google 試算表第一列建立 <code class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-800">page</code> 與 <code class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-800">filename</code>（也可用 <code class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-800">url</code> 或 <code class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-800">name</code>）。例如第 1 頁填 <code class="px-1 bg-slate-100 rounded">https://example.com/about</code> 或 <code class="px-1 bg-slate-100 rounded">01_首頁</code>。
+            </li>
+            <li>
+              <strong>發布為 CSV：</strong>點選「檔案 → 共用 → 發布到網路」，選擇目標工作表與 <strong>逗號分隔值 (.csv)</strong> 並發布；或將共用權限設為「知道連結的任何人皆可檢視」並貼上試算表網址。
+            </li>
+            <li>
+              <strong>檔名淨化與 CORS 注意：</strong>作業系統不允許 <code class="px-1 bg-slate-100 rounded">/ : * ? " &lt; &gt; |</code>，系統會自動把網址轉為安全檔名（如 <code class="px-1 bg-slate-100 rounded">example.com_about.pdf</code>）。若瀏覽器因 CORS 阻擋私有試算表，請改用「發布到網路 CSV」或直接貼上／上傳 CSV。
+            </li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left Inputs -->
+        <div class="lg:col-span-5 space-y-5">
+          <!-- PDF Upload -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <h2 class="text-sm font-semibold text-slate-900 mb-3 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+              1. 上傳要分割的 PDF
+            </h2>
+            <label
+              id="spDropzone"
+              class="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-emerald-500 rounded-xl p-5 text-center cursor-pointer transition bg-slate-50/60 hover:bg-emerald-50/40"
+            >
+              <svg class="w-8 h-8 text-emerald-600 mb-1.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              <span class="text-sm font-medium text-slate-700">拖曳 PDF 或點擊選擇</span>
+              <input id="spFileInput" type="file" accept="application/pdf,.pdf" class="hidden" />
+            </label>
+            <div id="spFileInfo" class="mt-3 hidden items-center justify-between text-xs bg-emerald-50 text-emerald-900 px-3 py-2 rounded-xl border border-emerald-100">
+              <span id="spFileName" class="font-medium truncate"></span>
+              <span id="spPageCount" class="shrink-0 ml-2 font-semibold"></span>
+            </div>
+          </div>
+
+          <!-- Sheet / CSV Source -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+                2. 載入 Google 試算表 / CSV 對照
+              </h2>
+              <button
+                type="button"
+                onclick="loadSampleMapping()"
+                class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg transition cursor-pointer"
+              >
+                載入範例
+              </button>
+            </div>
+
+            <!-- Google Sheets URL -->
+            <div class="space-y-2">
+              <label for="sheetUrlInput" class="block text-xs font-medium text-slate-600">
+                Google 試算表網址或公開 CSV 連結
+              </label>
+              <div class="flex gap-2">
+                <input
+                  id="sheetUrlInput"
+                  type="url"
+                  placeholder="https://docs.google.com/spreadsheets/d/.../edit 或 pub?output=csv"
+                  class="flex-1 min-w-0 rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                <button
+                  type="button"
+                  onclick="fetchSheetCsv()"
+                  class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shrink-0 transition cursor-pointer"
+                >
+                  載入
+                </button>
+              </div>
+            </div>
+
+            <!-- CSV Upload / Paste -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <label for="csvTextarea" class="block text-xs font-medium text-slate-600">
+                  或直接貼上 CSV 內容
+                </label>
+                <label class="text-xs text-indigo-600 hover:underline cursor-pointer">
+                  上傳 .csv
+                  <input id="csvFileInput" type="file" accept=".csv,text/csv" class="hidden" onchange="handleCsvUpload(event)" />
+                </label>
+              </div>
+              <textarea
+                id="csvTextarea"
+                rows="5"
+                placeholder="page,filename&#10;1,https://example.com/home&#10;2,https://example.com/pricing&#10;3,03_聯絡我們"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              ></textarea>
+              <button
+                type="button"
+                onclick="applyCsvFromTextarea()"
+                class="w-full py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition cursor-pointer"
+              >
+                套用 CSV 對照表
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between pt-1">
+              <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+                <input id="slugOnlyCheckbox" type="checkbox" onchange="rebuildSplitRows()" class="rounded accent-emerald-600" />
+                網址僅取最後路徑（Slug，如 <code class="text-slate-800">about</code>）
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Mapping & Export Table -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-semibold text-slate-900">分割預覽與檔名對應</h2>
+              <p id="splitSummary" class="text-xs text-slate-500 mt-0.5">請先載入 PDF 檔案</p>
+            </div>
+            <button
+              id="downloadZipBtn"
+              onclick="downloadAllSplitZip()"
+              disabled
+              class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 shadow-sm transition cursor-pointer disabled:cursor-not-allowed"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              全部打包下載 (.ZIP)
+            </button>
+          </div>
+
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th class="py-2.5 px-3 font-semibold w-20">頁碼</th>
+                  <th class="py-2.5 px-3 font-semibold">輸出檔名（可編輯）</th>
+                  <th class="py-2.5 px-3 font-semibold w-28">來源狀態</th>
+                  <th class="py-2.5 px-3 font-semibold w-24 text-right">下載</th>
+                </tr>
+              </thead>
+              <tbody id="splitTableBody" class="divide-y divide-slate-100">
+                <tr>
+                  <td colspan="4" class="py-12 text-center text-slate-400">
+                    尚未載入 PDF。載入後會自動列出每一頁的對照檔名。
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // ==================== GLOBAL STATE ====================
+    const state = {
+      wmBytes: null,
+      wmPageCount: 0,
+      wmPreviewPage: 1,
+      wmFileName: 'document',
+
+      spBytes: null,
+      spPageCount: 0,
+      spFileName: 'document',
+      sheetMap: new Map(), // pageNumber -> raw filename/url
+      splitRows: [],     // [{ page, rawName, cleanName, fromSheet }]
+    };
+
+    // ==================== UI HELPERS ====================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        info: 'bg-slate-900 text-white',
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+      };
+      const el = document.createElement('div');
+      el.className = `toast-enter px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium max-w-sm ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 3200);
+    }
+
+    function switchTab(tab) {
+      const isWm = tab === 'watermark';
+      document.getElementById('panelWatermark').classList.toggle('hidden', !isWm);
+      document.getElementById('panelSplit').classList.toggle('hidden', isWm);
+
+      const tabWm = document.getElementById('tabWatermark');
+      const tabSp = document.getElementById('tabSplit');
+
+      tabWm.setAttribute('aria-selected', String(isWm));
+      tabSp.setAttribute('aria-selected', String(!isWm));
+
+      tabWm.className = isWm
+        ? 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-white text-indigo-700 shadow-sm'
+        : 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900';
+
+      tabSp.className = !isWm
+        ? 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-white text-emerald-700 shadow-sm'
+        : 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900';
+    }
+
+    function toggleGuide() {
+      const content = document.getElementById('guideContent');
+      const chevron = document.getElementById('guideChevron');
+      const isHidden = content.classList.toggle('hidden');
+      chevron.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
+    }
+
+    function stripExtension(name) {
+      return name.replace(/\.pdf$/i, '');
+    }
+
+    // ==================== MODULE 1: WATERMARK ====================
+    function setupDropzone(dropzoneId, inputId, onFile) {
+      const dz = document.getElementById(dropzoneId);
+      const input = document.getElementById(inputId);
+
+      input.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) onFile(e.target.files[0]);
+      });
+
+      ['dragenter', 'dragover'].forEach((evt) => {
+        dz.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dz.classList.add('border-indigo-500', 'bg-indigo-50/60');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach((evt) => {
+        dz.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dz.classList.remove('border-indigo-500', 'bg-indigo-50/60');
+        });
+      });
+
+      dz.addEventListener('drop', (e) => {
+        const file = e.dataTransfer?.files?.[0];
+        if (file) onFile(file);
+      });
+    }
+
+    async function handleWatermarkFile(file) {
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const bytes = new Uint8Array(arrayBuffer);
+        const pdfDoc = await PDFLib.PDFDocument.load(bytes);
+        state.wmBytes = bytes;
+        state.wmPageCount = pdfDoc.getPageCount();
+        state.wmPreviewPage = 1;
+        state.wmFileName = stripExtension(file.name);
+
+        document.getElementById('wmFileInfo').classList.remove('hidden');
+        document.getElementById('wmFileInfo').classList.add('flex');
+        document.getElementById('wmFileName').textContent = file.name;
+        document.getElementById('wmPageCount').textContent = `${state.wmPageCount} 頁`;
+        document.getElementById('wmExportBtn').disabled = false;
+
+        await renderWatermarkPreview();
+        showToast(`已載入 ${file.name}（共 ${state.wmPageCount} 頁）`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('無法讀取此 PDF，請確認檔案是否損毀。', 'error');
+      }
+    }
+
+    function parsePageRange(inputStr, totalPages) {
+      const trimmed = (inputStr || '').trim();
+      if (!trimmed) {
+        return new Set(Array.from({ length: totalPages }, (_, i) => i + 1));
+      }
+      const set = new Set();
+      for (const token of trimmed.split(',')) {
+        const t = token.trim();
+        if (!t) continue;
+        if (t.includes('-')) {
+          const [startStr, endStr] = t.split('-').map((s) => s.trim());
+          const start = parseInt(startStr, 10);
+          const end = parseInt(endStr, 10);
+          if (!Number.isNaN(start) && !Number.isNaN(end)) {
+            for (let p = Math.max(1, start); p <= Math.min(totalPages, end); p++) {
+              set.add(p);
+            }
+          }
+        } else {
+          const p = parseInt(t, 10);
+          if (!Number.isNaN(p) && p >= 1 && p <= totalPages) set.add(p);
+        }
+      }
+      return set;
+    }
+
+    function getWatermarkOptions() {
+      return {
+        text: document.getElementById('wmText').value.trim() || 'WATERMARK',
+        fontSize: Number(document.getElementById('wmFontSize').value),
+        color: document.getElementById('wmColor').value,
+        opacity: Number(document.getElementById('wmOpacity').value) / 100,
+        angle: Number(document.getElementById('wmAngle').value),
+        mode: document.getElementById('wmMode').value,
+        pagesInput: document.getElementById('wmPages').value,
+      };
+    }
+
+    function drawWatermarkOnCanvas(ctx, width, height, opts) {
+      ctx.clearRect(0, 0, width, height);
+      ctx.save();
+      ctx.globalAlpha = opts.opacity;
+      ctx.fillStyle = opts.color;
+      ctx.font = `700 ${opts.fontSize}px "Noto Sans TC", "Inter", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      const rad = (opts.angle * Math.PI) / 180;
+
+      if (opts.mode === 'tile') {
+        const metrics = ctx.measureText(opts.text);
+        const stepX = Math.max(metrics.width + opts.fontSize * 2.2, opts.fontSize * 5);
+        const stepY = Math.max(opts.fontSize * 3.8, 120);
+
+        for (let y = -height; y < height * 2; y += stepY) {
+          for (let x = -width; x < width * 2; x += stepX) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rad);
+            ctx.fillText(opts.text, 0, 0);
+            ctx.restore();
+          }
+        }
+      } else {
+        let x = width / 2;
+        let y = height / 2;
+        if (opts.mode === 'top-left') {
+          x = width * 0.22;
+          y = height * 0.12;
+        } else if (opts.mode === 'bottom-right') {
+          x = width * 0.78;
+          y = height * 0.88;
+        }
+        ctx.translate(x, y);
+        ctx.rotate(rad);
+        ctx.fillText(opts.text, 0, 0);
+      }
+      ctx.restore();
+    }
+
+    async function renderWatermarkPreview() {
+      if (!state.wmBytes) return;
+
+      const pdfDoc = await PDFLib.PDFDocument.load(state.wmBytes);
+      const page = pdfDoc.getPage(state.wmPreviewPage - 1);
+      const { width, height } = page.getSize();
+
+      // Scale preview comfortably within container
+      const maxW = 620;
+      const scale = Math.min(maxW / width, 1.35);
+      const canvasW = Math.round(width * scale);
+      const canvasH = Math.round(height * scale);
+
+      const baseCanvas = document.getElementById('wmBaseCanvas');
+      const overlayCanvas = document.getElementById('wmOverlayCanvas');
+      baseCanvas.width = overlayCanvas.width = canvasW;
+      baseCanvas.height = overlayCanvas.height = canvasH;
+
+      const baseCtx = baseCanvas.getContext('2d');
+      baseCtx.fillStyle = '#ffffff';
+      baseCtx.fillRect(0, 0, canvasW, canvasH);
+
+      // Draw page frame & subtle guide lines (pdf-lib does not rasterize PDF content directly)
+      baseCtx.strokeStyle = '#cbd5e1';
+      baseCtx.lineWidth = 2;
+      baseCtx.strokeRect(1, 1, canvasW - 2, canvasH - 2);
+
+      baseCtx.fillStyle = '#94a3b8';
+      baseCtx.font = '500 14px "Noto Sans TC", sans-serif';
+      baseCtx.fillText(`PDF 第 ${state.wmPreviewPage} 頁（${Math.round(width)} × ${Math.round(height)} pt）`, 18, 28);
+
+      // Draw simulated content lines
+      baseCtx.fillStyle = '#e2e8f0';
+      for (let i = 0; i < 9; i++) {
+        const lineW = i === 0 ? canvasW * 0.55 : canvasW * (0.72 + ((i * 7) % 20) / 100);
+        baseCtx.fillRect(24, 62 + i * 36, Math.min(lineW, canvasW - 48), i === 0 ? 18 : 10);
+      }
+
+      document.getElementById('wmEmptyState').classList.add('hidden');
+      document.getElementById('wmPreviewStage').classList.remove('hidden');
+
+      const opts = getWatermarkOptions();
+      const targetPages = parsePageRange(opts.pagesInput, state.wmPageCount);
+      const overlayCtx = overlayCanvas.getContext('2d');
+
+      if (targetPages.has(state.wmPreviewPage)) {
+        const scaledOpts = { ...opts, fontSize: opts.fontSize * scale };
+        drawWatermarkOnCanvas(overlayCtx, canvasW, canvasH, scaledOpts);
+      } else {
+        overlayCtx.clearRect(0, 0, canvasW, canvasH);
+      }
+
+      document.getElementById('wmPageIndicator').textContent = `${state.wmPreviewPage} / ${state.wmPageCount}`;
+      document.getElementById('wmPrevPage').disabled = state.wmPreviewPage <= 1;
+      document.getElementById('wmNextPage').disabled = state.wmPreviewPage >= state.wmPageCount;
+    }
+
+    function changeWmPreviewPage(delta) {
+      const next = state.wmPreviewPage + delta;
+      if (next >= 1 && next <= state.wmPageCount) {
+        state.wmPreviewPage = next;
+        renderWatermarkPreview();
+      }
+    }
+
+    async function exportWatermarkedPdf() {
+      if (!state.wmBytes) return;
+      const btn = document.getElementById('wmExportBtn');
+      btn.disabled = true;
+      btn.textContent = '正在合成浮水印...';
+
+      try {
+        const pdfDoc = await PDFLib.PDFDocument.load(state.wmBytes);
+        const pages = pdfDoc.getPages();
+        const opts = getWatermarkOptions();
+        const targetPages = parsePageRange(opts.pagesInput, pages.length);
+
+        // Render watermark to an offscreen transparent PNG for clean CJK rendering
+        const offCanvas = document.createElement('canvas');
+        const offCtx = offCanvas.getContext('2d');
+
+        for (let i = 0; i < pages.length; i++) {
+          const pageNum = i + 1;
+          if (!targetPages.has(pageNum)) continue;
+
+          const page = pages[i];
+          const { width, height } = page.getSize();
+          const renderScale = 2; // Crisp 2x DPI
+          offCanvas.width = Math.round(width * renderScale);
+          offCanvas.height = Math.round(height * renderScale);
+
+          drawWatermarkOnCanvas(offCtx, offCanvas.width, offCanvas.height, {
+            ...opts,
+            fontSize: opts.fontSize * renderScale,
+          });
+
+          const pngDataUrl = offCanvas.toDataURL('image/png');
+          const pngBytes = await fetch(pngDataUrl).then((r) => r.arrayBuffer());
+          const pngImage = await pdfDoc.embedPng(pngBytes);
+
+          page.drawImage(pngImage, {
+            x: 0,
+            y: 0,
+            width,
+            height,
+          });
+        }
+
+        const outBytes = await pdfDoc.save();
+        triggerDownload(outBytes, `${state.wmFileName}_watermarked.pdf`, 'application/pdf');
+        showToast('浮水印 PDF 已產生並開始下載！', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('產生浮水印 PDF 時發生錯誤。', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          產生並下載浮水印 PDF
+        `;
+      }
+    }
+
+    // Bind watermark controls
+    ['wmText', 'wmFontSize', 'wmColor', 'wmOpacity', 'wmAngle', 'wmMode', 'wmPages'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', () => {
+        document.getElementById('wmFontSizeVal').textContent = document.getElementById('wmFontSize').value;
+        document.getElementById('wmOpacityVal').textContent = document.getElementById('wmOpacity').value;
+        document.getElementById('wmAngleVal').textContent = document.getElementById('wmAngle').value;
+        document.getElementById('wmColorHex').textContent = document.getElementById('wmColor').value;
+        renderWatermarkPreview();
+      });
+    });
+
+    // ==================== MODULE 2: SPLIT & SHEET NAMING ====================
+    async function handleSplitFile(file) {
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const pdfDoc = await PDFLib.PDFDocument.load(bytes);
+        state.spBytes = bytes;
+        state.spPageCount = pdfDoc.getPageCount();
+        state.spFileName = stripExtension(file.name);
+
+        document.getElementById('spFileInfo').classList.remove('hidden');
+        document.getElementById('spFileInfo').classList.add('flex');
+        document.getElementById('spFileName').textContent = file.name;
+        document.getElementById('spPageCount').textContent = `${state.spPageCount} 頁`;
+        document.getElementById('downloadZipBtn').disabled = false;
+
+        rebuildSplitRows();
+        showToast(`已載入 ${file.name}（共 ${state.spPageCount} 頁）`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('無法讀取此 PDF。', 'error');
+      }
+    }
+
+    function convertGoogleSheetUrlToCsv(url) {
+      const trimmed = url.trim();
+      if (!trimmed) return '';
+      if (trimmed.includes('output=csv') || trimmed.includes('format=csv')) return trimmed;
+
+      const match = trimmed.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      if (match) {
+        const id = match[1];
+        const gidMatch = trimmed.match(/[#&?]gid=([0-9]+)/);
+        const gid = gidMatch ? gidMatch[1] : '0';
+        return `https://docs.google.com/spreadsheets/d/${id}/export?format=csv&gid=${gid}`;
+      }
+      return trimmed;
+    }
+
+    async function fetchSheetCsv() {
+      const rawUrl = document.getElementById('sheetUrlInput').value;
+      const csvUrl = convertGoogleSheetUrlToCsv(rawUrl);
+      if (!csvUrl) {
+        showToast('請先輸入 Google 試算表網址或 CSV 連結。', 'error');
+        return;
+      }
+
+      try {
+        const res = await fetch(csvUrl);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        document.getElementById('csvTextarea').value = text;
+        parseCsvIntoSheetMap(text);
+        rebuildSplitRows();
+        showToast('已成功載入 Google 試算表對照！', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('無法直接抓取試算表（可能未公開或受 CORS 限制），請改用「發布到網路 CSV」或貼上 CSV。', 'error');
+      }
+    }
+
+    function handleCsvUpload(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = String(reader.result || '');
+        document.getElementById('csvTextarea').value = text;
+        parseCsvIntoSheetMap(text);
+        rebuildSplitRows();
+        showToast(`已載入 ${file.name}`, 'success');
+      };
+      reader.readAsText(file);
+    }
+
+    function applyCsvFromTextarea() {
+      const text = document.getElementById('csvTextarea').value;
+      parseCsvIntoSheetMap(text);
+      rebuildSplitRows();
+      showToast(`已套用 ${state.sheetMap.size} 筆頁碼命名對照`, 'success');
+    }
+
+    function loadSampleMapping() {
+      const sample = [
+        'page,filename',
+        '1,https://example.com/home',
+        '2,https://example.com/features',
+        '3,https://example.com/pricing',
+        '4,04_常見問題',
+      ].join('\n');
+      document.getElementById('csvTextarea').value = sample;
+      parseCsvIntoSheetMap(sample);
+      rebuildSplitRows();
+      showToast('已載入範例對照表', 'info');
+    }
+
+    function parseCsvLine(line) {
+      const result = [];
+      let current = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          inQuotes = !inQuotes;
+        } else if (ch === ',' && !inQuotes) {
+          result.push(current.trim());
+          current = '';
+        } else {
+          current += ch;
+        }
+      }
+      result.push(current.trim());
+      return result;
+    }
+
+    function parseCsvIntoSheetMap(csvText) {
+      state.sheetMap.clear();
+      const lines = csvText
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+
+      if (lines.length === 0) return;
+
+      const firstCols = parseCsvLine(lines[0]).map((c) => c.toLowerCase());
+      const hasHeader = firstCols.some((c) => ['page', '頁碼', 'p'].includes(c));
+      const startIndex = hasHeader ? 1 : 0;
+
+      for (let i = startIndex; i < lines.length; i++) {
+        const cols = parseCsvLine(lines[i]);
+        const pageNum = parseInt(cols[0], 10);
+        const rawName = (cols[1] || '').trim();
+        if (!Number.isNaN(pageNum) && pageNum > 0 && rawName) {
+          state.sheetMap.set(pageNum, rawName);
+        }
+      }
+    }
+
+    function sanitizeFilename(raw, slugOnly = false) {
+      let val = (raw || '').trim();
+      if (!val) return '';
+
+      // If it looks like a URL, normalize it
+      if (/^https?:\/\//i.test(val)) {
+        try {
+          const u = new URL(val);
+          const cleanPath = u.pathname.replace(/^\/+|\/+$/g, '');
+          if (slugOnly) {
+            const parts = cleanPath.split('/').filter(Boolean);
+            val = parts[parts.length - 1] || u.hostname;
+          } else {
+            val = cleanPath ? `${u.hostname}_${cleanPath.replace(/\//g, '_')}` : u.hostname;
+          }
+        } catch {
+          val = val.replace(/^https?:\/\//i, '');
+        }
+      }
+
+      // Remove illegal OS filename characters
+      val = val
+        .replace(/[\\/:*?"<>|]/g, '_')
+        .replace(/\s+/g, '_')
+        .replace(/_+/g, '_')
+        .replace(/^_+|_+$/g, '');
+
+      val = stripExtension(val);
+      return val || 'page';
+    }
+
+    function rebuildSplitRows() {
+      const tbody = document.getElementById('splitTableBody');
+      const summary = document.getElementById('splitSummary');
+      const slugOnly = document.getElementById('slugOnlyCheckbox').checked;
+
+      if (!state.spBytes || state.spPageCount === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="4" class="py-12 text-center text-slate-400">
+              尚未載入 PDF。載入後會自動列出每一頁的對照檔名。
+            </td>
+          </tr>`;
+        summary.textContent = '請先載入 PDF 檔案';
+        return;
+      }
+
+      const usedNames = new Map();
+      state.splitRows = [];
+
+      for (let p = 1; p <= state.spPageCount; p++) {
+        const hasSheet = state.sheetMap.has(p);
+        const raw = hasSheet ? state.sheetMap.get(p) : `${state.spFileName}_page_${String(p).padStart(2, '0')}`;
+        let baseName = sanitizeFilename(raw, slugOnly);
+
+        // Deduplicate collisions
+        const count = usedNames.get(baseName) || 0;
+        usedNames.set(baseName, count + 1);
+        if (count > 0) baseName = `${baseName}_${count + 1}`;
+
+        state.splitRows.push({
+          page: p,
+          rawName: raw,
+          cleanName: baseName,
+          fromSheet: hasSheet,
+        });
+      }
+
+      const matchedCount = state.splitRows.filter((r) => r.fromSheet).length;
+      summary.textContent = `共 ${state.spPageCount} 頁 · 試算表對應 ${matchedCount} 頁 · 預設命名 ${state.spPageCount - matchedCount} 頁`;
+
+      tbody.innerHTML = state.splitRows
+        .map(
+          (row, idx) => `
+          <tr class="hover:bg-slate-50/70">
+            <td class="py-2.5 px-3 font-mono font-semibold text-slate-700">第 ${row.page} 頁</td>
+            <td class="py-2.5 px-3">
+              <div class="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value="${escapeHtml(row.cleanName)}"
+                  onchange="updateRowFilename(${idx}, this.value)"
+                  class="w-full rounded-lg border border-slate-300 px-2.5 py-1 text-xs sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                <span class="text-xs text-slate-400 font-mono">.pdf</span>
+              </div>
+            </td>
+            <td class="py-2.5 px-3">
+              ${
+                row.fromSheet
+                  ? '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">試算表對應</span>'
+                  : '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">預設命名</span>'
+              }
+            </td>
+            <td class="py-2.5 px-3 text-right">
+              <button
+                type="button"
+                onclick="downloadSingleSplit(${idx})"
+                class="text-xs font-semibold text-emerald-700 hover:text-emerald-900 hover:underline cursor-pointer"
+              >
+                下載
+              </button>
+            </td>
+          </tr>`
+        )
+        .join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function updateRowFilename(index, value) {
+      const slugOnly = document.getElementById('slugOnlyCheckbox').checked;
+      state.splitRows[index].cleanName = sanitizeFilename(value, slugOnly);
+    }
+
+    async function extractSinglePageBytes(pageNumber) {
+      const srcDoc = await PDFLib.PDFDocument.load(state.spBytes);
+      const outDoc = await PDFLib.PDFDocument.create();
+      const [copied] = await outDoc.copyPages(srcDoc, [pageNumber - 1]);
+      outDoc.addPage(copied);
+      return outDoc.save();
+    }
+
+    async function downloadSingleSplit(index) {
+      const row = state.splitRows[index];
+      if (!row || !state.spBytes) return;
+      try {
+        const bytes = await extractSinglePageBytes(row.page);
+        triggerDownload(bytes, `${row.cleanName}.pdf`, 'application/pdf');
+        showToast(`已下載 ${row.cleanName}.pdf`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast(`匯出第 ${row.page} 頁失敗`, 'error');
+      }
+    }
+
+    async function downloadAllSplitZip() {
+      if (!state.spBytes || state.splitRows.length === 0) return;
+      const btn = document.getElementById('downloadZipBtn');
+      btn.disabled = true;
+      btn.textContent = '正在打包 ZIP...';
+
+      try {
+        const zip = new JSZip();
+        const srcDoc = await PDFLib.PDFDocument.load(state.spBytes);
+
+        for (const row of state.splitRows) {
+          const outDoc = await PDFLib.PDFDocument.create();
+          const [copied] = await outDoc.copyPages(srcDoc, [row.page - 1]);
+          outDoc.addPage(copied);
+          const bytes = await outDoc.save();
+          zip.file(`${row.cleanName}.pdf`, bytes);
+        }
+
+        const zipBlob = await zip.generateAsync({ type: 'blob' });
+        const url = URL.createObjectURL(zipBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${state.spFileName}_split_pages.zip`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+
+        showToast(`已打包 ${state.splitRows.length} 個 PDF 並下載！`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('打包 ZIP 時發生錯誤', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          全部打包下載 (.ZIP)
+        `;
+      }
+    }
+
+    function triggerDownload(bytes, filename, mimeType) {
+      const blob = new Blob([bytes], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    // ==================== INIT ====================
+    setupDropzone('wmDropzone', 'wmFileInput', handleWatermarkFile);
+    setupDropzone('spDropzone', 'spFileInput', handleSplitFile);
+  </script>
+</body>
+</html>
